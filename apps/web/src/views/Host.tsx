@@ -17,6 +17,16 @@ import { Dashboard } from "./Dashboard";
 /** Answer colours, index-aligned with the shapes. */
 const COLORS = ["red", "blue", "gold", "green", "star", "plum"];
 
+/**
+ * Baked to `true` by `bun run build:web`; undefined under `bun dev`.
+ *
+ * Read here rather than through config's SAME_ORIGIN because a cross-module
+ * binding survives minification: the branch stayed in the bundle and shipped
+ * the demo password as a readable string. Substituted in this module, the
+ * comparison folds to a constant and the credentials are dropped entirely.
+ */
+declare const YAHOOT_SAME_ORIGIN: boolean | undefined;
+
 export function Host() {
   const [token, setTok] = useState<string | null>(getToken());
   const [game, setGame] = useState<{ pin: string; quizTitle: string } | null>(
@@ -58,8 +68,17 @@ export function Host() {
 
 function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("demo@example.com");
-  const [password, setPassword] = useState("demo1234");
+  // The seeded demo login saves typing under `bun dev`. A production build must
+  // never prefill — nor even contain — a published credential pair on a real
+  // sign-in form, so the test is written inline: substituted here it folds to a
+  // constant and the literals are dropped. Behind a module-level `const` it did
+  // not fold, and the password shipped as a readable string.
+  const [email, setEmail] = useState(
+    typeof YAHOOT_SAME_ORIGIN === "undefined" ? "demo@example.com" : "",
+  );
+  const [password, setPassword] = useState(
+    typeof YAHOOT_SAME_ORIGIN === "undefined" ? "demo1234" : "",
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -113,9 +132,11 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
             : "Have an account? Sign in"}
         </button>
       </form>
-      <p className="on-purple">
-        Demo login works after <code>bun run db:seed</code>
-      </p>
+      {typeof YAHOOT_SAME_ORIGIN === "undefined" && (
+        <p className="on-purple">
+          Demo login works after <code>bun run db:seed</code>
+        </p>
+      )}
     </div>
   );
 }
