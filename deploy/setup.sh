@@ -8,6 +8,16 @@
 # <your-ip-with-dashes>.sslip.io resolves to that IP, and Let's Encrypt issues
 # a real certificate for it.
 #
+# Several names may be given, space or comma separated:
+#
+#   DOMAIN="quiz.school.sch.id 1-2-3-4.sslip.io"
+#
+# Caddy then serves and certificates all of them, and the FIRST is the canonical
+# one written to WEB_ORIGIN. That is what makes a domain move safe: serve the old
+# and new name together until DNS has propagated, then re-run with only the new
+# one. Dropping the old name before its DNS has caught up would take the site
+# down for anyone still being sent to it.
+#
 # Idempotent: safe to re-run. It never overwrites an existing JWT_SECRET.
 set -euo pipefail
 
@@ -16,7 +26,13 @@ DOMAIN="${DOMAIN:?set DOMAIN=your.domain (or <ip-with-dashes>.sslip.io)}"
 APP_USER=yahoot
 APP_DIR=/srv/yahoot
 
-echo "==> provisioning $DOMAIN from $REPO"
+# Caddy wants a comma-separated site address; WEB_ORIGIN wants exactly one name.
+DOMAIN_LIST=$(echo "$DOMAIN" | tr ',' ' ' | xargs)
+CADDY_SITE=$(echo "$DOMAIN_LIST" | tr ' ' ',' | sed 's/,/, /g')
+PRIMARY_DOMAIN=${DOMAIN_LIST%% *}
+
+echo "==> provisioning $CADDY_SITE from $REPO"
+echo "    canonical origin: https://$PRIMARY_DOMAIN"
 
 # --- base packages -------------------------------------------------------
 export DEBIAN_FRONTEND=noninteractive
@@ -56,12 +72,12 @@ NODE_ENV=production
 SERVER_PORT=3020
 DATABASE_PATH=$APP_DIR/data/yahoot.db
 JWT_SECRET=$(openssl rand -hex 32)
-WEB_ORIGIN=https://$DOMAIN
+WEB_ORIGIN=https://$PRIMARY_DOMAIN
 EOF
 	echo ">> generated $APP_DIR/.env with a fresh JWT_SECRET"
 else
 	# Rotating the secret would log every teacher out; only the origin follows DOMAIN.
-	sed -i "s#^WEB_ORIGIN=.*#WEB_ORIGIN=https://$DOMAIN#" "$APP_DIR/.env"
+	sed -i "s#^WEB_ORIGIN=.*#WEB_ORIGIN=https://$PRIMARY_DOMAIN#" "$APP_DIR/.env"
 	echo ">> kept existing JWT_SECRET, updated WEB_ORIGIN"
 fi
 chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
@@ -84,7 +100,7 @@ fi
 # Written here rather than copied, so the domain is baked in with no hand-editing.
 cat >/etc/caddy/Caddyfile <<EOF
 # Managed by deploy/setup.sh — re-run it to change the domain.
-$DOMAIN {
+$CADDY_SITE {
 	reverse_proxy 127.0.0.1:3020
 	encode zstd gzip
 }
@@ -124,7 +140,10 @@ fi
 sleep 3
 echo
 if curl -fsS "http://127.0.0.1:3020/api/health" >/dev/null; then
-	echo "✓ yahoot is up on :3020 — https://$DOMAIN"
+	echo "✓ yahoot is up on :3020 — https://$PRIMARY_DOMAIN"
+	for d in $DOMAIN_LIST; do
+		[ "$d" = "$PRIMARY_DOMAIN" ] || echo "  also served: https://$d"
+	done
 else
 	echo "✗ health check failed. Logs: journalctl -u yahoot -n 50 --no-pager"
 	exit 1
