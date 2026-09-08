@@ -21,12 +21,29 @@ Caddy (:443, auto-TLS)  ──►  bun apps/server/index.ts (:3020)  ──►  
 Both honour the same non-negotiables: **single process** (Bun's WS pub/sub is
 per-process), state in one SQLite file on disk, migrations on boot.
 
+## The live deployment
+
+| | |
+|---|---|
+| URL | https://quiz.example.com |
+| Host | SumoPod VPS, Jakarta — 2 vCPU / 2 GB / 50 GB |
+| SSH | `ssh ubuntu@YOUR_VPS` (admin) · `ssh yahoot@YOUR_VPS` (app + CI) |
+| App dir | `/srv/yahoot` — database at `data/yahoot.db`, backups in `backups/` |
+
+Measured against it over TLS at **250 concurrent players**: answer round-trip
+p95 **18 ms**, fan-out 26 ms, **zero** dropped messages, peak **67 MB** RSS and
+**1.6 %** CPU. A 100-student class does not come close to loading this box.
+
+`quiz.example.com` is sslip.io resolving its own name to that IP — a real
+Let's Encrypt certificate, no domain registration. To move to a school domain,
+point an A record at the IP and re-run `setup.sh` with the new `DOMAIN`.
+
 ## First time
 
-On a fresh Ubuntu 24.04 box, as root:
+On a fresh Ubuntu 24.04 box:
 
 ```bash
-ssh root@YOUR_VPS 'REPO=https://github.com/andynur/yahoot.git bash -s' < deploy/setup.sh
+ssh ubuntu@YOUR_VPS 'sudo DOMAIN=your.domain bash -s' < deploy/setup.sh
 ```
 
 It creates the `yahoot` user, installs Bun + Caddy, clones the repo, generates

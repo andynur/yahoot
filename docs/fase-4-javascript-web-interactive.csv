@@ -1,0 +1,11 @@
+prompt,type,answer1,answer2,answer3,answer4,correct,seconds,points
+DOM membuat JavaScript melihat halaman HTML sebagai apa?,abcd,Sebuah gambar statis,Struktur yang bisa dimanipulasi,File teks biasa,Database bawaan browser,2,20,1000
+"Manakah cara yang benar memilih element dengan id ""title""?",abcd,"document.querySelector("".title"")","document.getElement(""title"")","document.querySelector(""#title"")","document.query(""title"")",3,25,1000
+Property apa yang dipakai untuk mengubah teks di dalam sebuah element?,abcd,textContent,innerWidth,className,value,1,20,1000
+"classList.toggle(""active"") menambahkan class jika belum ada, dan menghapusnya jika sudah ada.",truefalse,,,,,True,15,1000
+Method mana yang membuat halaman merespons klik dari user?,abcd,createElement(),appendChild(),querySelector(),addEventListener(),4,20,1000
+Apa fungsi event.preventDefault() pada sebuah form?,abcd,Menghapus seluruh isi form,Mencegah browser reload halaman saat submit,Mengirim data langsung ke server,Memvalidasi input secara otomatis,2,25,1000
+"Untuk mengambil teks yang diketik user pada sebuah input, kita menggunakan:",abcd,input.value,input.textContent,input.innerHTML,input.name,1,20,1000
+Urutan yang benar untuk menambahkan element <li> baru ke dalam <ul> adalah:,abcd,appendChild() lalu createElement(),removeChild() lalu appendChild(),createElement() lalu appendChild(),querySelector() lalu removeChild(),3,25,1000
+localStorage bisa menyimpan Array atau Object secara langsung tanpa diubah terlebih dahulu.,truefalse,,,,,False,15,1000
+"Sebelum menyimpan array ke localStorage, array harus diubah menggunakan:",abcd,JSON.parse(),JSON.stringify(),toString(),Number(),2,20,1000
