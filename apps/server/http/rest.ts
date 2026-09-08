@@ -10,6 +10,13 @@ import { signTeacherToken } from "../auth/jwt";
 import * as engine from "../game/engine";
 import type { EngineQuestion } from "../game/types";
 import { generatePin } from "../pin";
+import {
+  clientKey,
+  isThrottled,
+  recordFailure,
+  recordSuccess,
+  retryAfterSeconds,
+} from "./ratelimit";
 import { HttpError, json, parseBody, requireTeacher, route } from "./respond";
 import { CreateGameInput, Credentials, QuizInput } from "./schemas";
 import type { QuestionInput } from "./schemas";
@@ -78,7 +85,26 @@ const register = route(async (req) => {
   );
 });
 
-const login = route(async (req) => {
+const login = route(async (req, server) => {
+  const key = clientKey(req, server?.requestIP(req)?.address ?? null);
+
+  // Checked before the body is parsed and before the (deliberately slow)
+  // password verify, so a spray costs this box almost nothing.
+  if (isThrottled(key)) {
+    const retryAfter = retryAfterSeconds(key);
+    logWarn("login_throttled", { key, retryAfter });
+    return new Response(
+      JSON.stringify({ error: "too many attempts — try again later" }),
+      {
+        status: 429,
+        headers: {
+          "content-type": "application/json",
+          "retry-after": String(retryAfter),
+        },
+      },
+    );
+  }
+
   const { email, password } = await parseBody(req, Credentials);
   const teacher = get<{ id: string; password_hash: string }>(
     "select id, password_hash from teachers where email = ?",
@@ -88,8 +114,10 @@ const login = route(async (req) => {
     !teacher ||
     !(await Bun.password.verify(password, teacher.password_hash))
   ) {
+    recordFailure(key);
     throw new HttpError(401, "invalid email or password");
   }
+  recordSuccess(key);
   return json({
     token: await signTeacherToken(teacher.id),
     teacher: { id: teacher.id, email },

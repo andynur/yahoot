@@ -58,6 +58,37 @@ firewall, and starts the service. Then:
 
 Open `https://your-domain` — Caddy fetches a cert on the first request.
 
+## Then harden it
+
+```bash
+ssh ubuntu@YOUR_VPS 'sudo bash -s' < deploy/harden.sh
+```
+
+Installs fail2ban (sshd + recidive jails), turns off SSH passwords and root
+login, enables unattended security upgrades, applies network sysctls, raises the
+service's file-descriptor limit to 65535 for a room full of WebSockets, and caps
+the journal at 200 MB.
+
+**It disables password logins**, so it refuses to run unless the invoking user
+already has an `authorized_keys` entry. Run `ssh-copy-id` first, and keep your
+provider's web console handy as a way back in.
+
+One thing it has to get right: the drop-in is named `00-hardening.conf`, not
+`99-`. OpenSSH keeps the *first* value it reads for a keyword, and Ubuntu's
+cloud-init ships `50-cloud-init.conf` with `PasswordAuthentication yes` — a
+`99-` file is read after it and loses silently. The script asserts `sshd -T`
+afterwards rather than trusting the write.
+
+### Closing sign-up
+
+Once the staff accounts exist, set `ALLOW_REGISTRATION=0` in `/srv/yahoot/.env`
+and restart. `/api/auth/register` then answers 403 however it is called, and the
+app stops showing students the teacher entrance. Existing teachers still sign in.
+
+Login itself is throttled in-process — 10 failed attempts per address per 15
+minutes, then 429. fail2ban watches the journal, not this server's 401s, so
+without it `/api/auth/login` would take unlimited guesses over HTTPS.
+
 ## GitHub auto-deploy
 
 1. Make an SSH key for CI: `ssh-keygen -t ed25519 -f ci_key -N ""`
