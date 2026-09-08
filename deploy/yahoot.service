@@ -1,0 +1,32 @@
+# /etc/systemd/system/yahoot.service
+#
+# Runs the Bun server directly — no container. One process, restarted on crash
+# or reboot. Logs go to journald: `journalctl -u yahoot -f`.
+#
+# Installed by deploy/setup.sh; edit there, not here.
+
+[Unit]
+Description=Yahoot live quiz server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=yahoot
+WorkingDirectory=/srv/yahoot
+EnvironmentFile=/srv/yahoot/.env
+# ProtectHome hides /home from the service, so Bun lives in /usr/local.
+ExecStart=/usr/local/bin/bun apps/server/index.ts
+Restart=always
+RestartSec=2
+
+# The app writes only here — everything else stays read-only.
+ReadWritePaths=/srv/yahoot/data /srv/yahoot/apps/server/uploads
+Environment=HOME=/srv/yahoot
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

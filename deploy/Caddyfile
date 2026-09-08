@@ -1,0 +1,12 @@
+# Reference only — deploy/setup.sh writes the real /etc/caddy/Caddyfile with
+# your DOMAIN baked in. Keep this in sync if you change the proxy config.
+#
+# Caddy does two things: automatic HTTPS (Let's Encrypt) and proxying every
+# request — including the /ws WebSocket upgrade — to the Bun server on :3020.
+# The Bun server already serves the React app itself, so there is nothing else
+# to configure.
+
+quiz.example.com {
+	reverse_proxy 127.0.0.1:3020
+	encode zstd gzip
+}

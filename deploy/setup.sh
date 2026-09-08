@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# First-time provisioning for a fresh Ubuntu 24.04 VPS. Run once, as root.
+#
+#   ssh ubuntu@your-vps 'sudo DOMAIN=quiz.example.com bash -s' < deploy/setup.sh
+#
+# DOMAIN is required — Caddy uses it for automatic HTTPS, and the app uses it as
+# WEB_ORIGIN. No DNS of your own? sslip.io resolves any IP without registration:
+# quiz.example.com → YOUR_VPS, and Let's Encrypt issues for it.
+#
+# Idempotent: safe to re-run. It never overwrites an existing JWT_SECRET.
+set -euo pipefail
+
+REPO="${REPO:-https://github.com/andynur/yahoot.git}"
+DOMAIN="${DOMAIN:?set DOMAIN=your.domain (or <ip-with-dashes>.sslip.io)}"
+APP_USER=yahoot
+APP_DIR=/srv/yahoot
+
+echo "==> provisioning $DOMAIN from $REPO"
+
+# --- base packages -------------------------------------------------------
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq git curl unzip sqlite3 ca-certificates
+
+# --- app user (owns the app; CI ssh's in as this user to deploy) ----------
+id "$APP_USER" &>/dev/null || useradd --system --create-home --shell /bin/bash "$APP_USER"
+
+# The only root powers it gets: restarting its own service + reloading Caddy.
+cat >/etc/sudoers.d/yahoot <<EOF
+$APP_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart yahoot, /usr/bin/systemctl reload caddy
+EOF
+chmod 440 /etc/sudoers.d/yahoot
+
+# --- Bun, system-wide ----------------------------------------------------
+# Deliberately /usr/local, not ~/.bun: the systemd unit runs with
+# ProtectHome=true, so a binary under /home would be invisible to the service.
+if [ ! -x /usr/local/bin/bun ]; then
+	curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash
+fi
+/usr/local/bin/bun --version
+
+# --- clone / update the repo ---------------------------------------------
+if [ ! -d "$APP_DIR/.git" ]; then
+	git clone --depth 50 "$REPO" "$APP_DIR"
+fi
+chown -R "$APP_USER:$APP_USER" "$APP_DIR"
+git config --system --add safe.directory "$APP_DIR"
+
+install -d -o "$APP_USER" -g "$APP_USER" "$APP_DIR/data" "$APP_DIR/apps/server/uploads" "$APP_DIR/backups"
+
+# --- .env — generate once, then only ever refresh WEB_ORIGIN -------------
+if [ ! -f "$APP_DIR/.env" ]; then
+	cat >"$APP_DIR/.env" <<EOF
+NODE_ENV=production
+SERVER_PORT=3020
+DATABASE_PATH=$APP_DIR/data/yahoot.db
+JWT_SECRET=$(openssl rand -hex 32)
+WEB_ORIGIN=https://$DOMAIN
+EOF
+	echo ">> generated $APP_DIR/.env with a fresh JWT_SECRET"
+else
+	# Rotating the secret would log every teacher out; only the origin follows DOMAIN.
+	sed -i "s#^WEB_ORIGIN=.*#WEB_ORIGIN=https://$DOMAIN#" "$APP_DIR/.env"
+	echo ">> kept existing JWT_SECRET, updated WEB_ORIGIN"
+fi
+chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
+chmod 600 "$APP_DIR/.env"
+
+# --- dependencies + schema ----------------------------------------------
+su -s /bin/bash "$APP_USER" -c "cd $APP_DIR && /usr/local/bin/bun install --frozen-lockfile --production"
+su -s /bin/bash "$APP_USER" -c "cd $APP_DIR && set -a && . $APP_DIR/.env && set +a && /usr/local/bin/bun run db:migrate"
+
+# --- Caddy (automatic HTTPS) --------------------------------------------
+if ! command -v caddy &>/dev/null; then
+	apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https
+	curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' |
+		gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+	curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
+		>/etc/apt/sources.list.d/caddy-stable.list
+	apt-get update -qq && apt-get install -y -qq caddy
+fi
+
+# Written here rather than copied, so the domain is baked in with no hand-editing.
+cat >/etc/caddy/Caddyfile <<EOF
+# Managed by deploy/setup.sh — re-run it to change the domain.
+$DOMAIN {
+	reverse_proxy 127.0.0.1:3020
+	encode zstd gzip
+}
+EOF
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl enable caddy
+systemctl reload caddy || systemctl restart caddy
+
+# --- systemd service ----------------------------------------------------
+cp "$APP_DIR/deploy/yahoot.service" /etc/systemd/system/yahoot.service
+systemctl daemon-reload
+systemctl enable yahoot
+systemctl restart yahoot
+
+# --- 2 GB swap (cheap insurance on a 2 GB box during install) -----------
+if [ ! -f /swapfile ]; then
+	fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+	echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+
+# --- nightly SQLite backup, 14 days retained ----------------------------
+cat >/etc/cron.d/yahoot-backup <<EOF
+# .backup is consistent even while a game is running.
+0 2 * * * $APP_USER sqlite3 $APP_DIR/data/yahoot.db ".backup '$APP_DIR/backups/yahoot-\$(date +\\%F).db'" && find $APP_DIR/backups -name 'yahoot-*.db' -mtime +14 -delete
+EOF
+chmod 644 /etc/cron.d/yahoot-backup
+
+# --- firewall -----------------------------------------------------------
+if command -v ufw &>/dev/null; then
+	ufw allow OpenSSH >/dev/null
+	ufw allow 80/tcp >/dev/null
+	ufw allow 443/tcp >/dev/null
+	ufw --force enable >/dev/null
+fi
+
+# --- verify -------------------------------------------------------------
+sleep 3
+echo
+if curl -fsS "http://127.0.0.1:3020/api/health" >/dev/null; then
+	echo "✓ yahoot is up on :3020 — https://$DOMAIN"
+else
+	echo "✗ health check failed. Logs: journalctl -u yahoot -n 50 --no-pager"
+	exit 1
+fi

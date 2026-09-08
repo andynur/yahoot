@@ -1,0 +1,34 @@
+# Auto-deploy on push to main — the no-Docker path.
+#
+# The frontend bundle is committed, so CI does not build anything. It just SSHes
+# into the VPS and runs deploy/deploy.sh (git pull + install + migrate + restart).
+#
+# Repo secrets required (Settings → Secrets and variables → Actions):
+#   SSH_HOST        e.g. 103.x.x.x  or  quiz.school.sch.id
+#   SSH_USER        yahoot
+#   SSH_KEY         a private key whose public half is in yahoot@vps:~/.ssh/authorized_keys
+#   SSH_PORT        optional, defaults to 22
+
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH and deploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: /srv/yahoot/deploy/deploy.sh
