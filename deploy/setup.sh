@@ -5,7 +5,8 @@
 #
 # DOMAIN is required — Caddy uses it for automatic HTTPS, and the app uses it as
 # WEB_ORIGIN. No DNS of your own? sslip.io resolves any IP without registration:
-# quiz.example.com → YOUR_VPS, and Let's Encrypt issues for it.
+# <your-ip-with-dashes>.sslip.io resolves to that IP, and Let's Encrypt issues
+# a real certificate for it.
 #
 # Idempotent: safe to re-run. It never overwrites an existing JWT_SECRET.
 set -euo pipefail

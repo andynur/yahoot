@@ -23,6 +23,24 @@ function required(name: string): string {
   return value;
 }
 
+const FALSEY = ["0", "false", "no", "off"];
+
+/**
+ * Reads a boolean env var the way people actually write one.
+ *
+ * Exported for its test: a truthiness check on the raw string would read
+ * `ALLOW_REGISTRATION=false` as *enabled*, quietly leaving sign-up open on the
+ * deployment that took the trouble to close it.
+ */
+export function parseFlag(raw: string | undefined, fallback: boolean): boolean {
+  const value = raw?.trim().toLowerCase();
+  if (value === undefined || value === "") return fallback;
+  return !FALSEY.includes(value);
+}
+
+const flag = (name: string, fallback: boolean) =>
+  parseFlag(process.env[name], fallback);
+
 export const env = {
   /**
    * Path to the SQLite file. One file holds accounts, quizzes, results and live
@@ -39,4 +57,17 @@ export const env = {
   IS_PRODUCTION: (process.env.NODE_ENV ?? "development") === "production",
   /** Origin the browser app is served from — used for dev CORS. */
   WEB_ORIGIN: process.env.WEB_ORIGIN ?? "http://localhost:3001",
+  /**
+   * Whether a visitor may create a teacher account.
+   *
+   * A deployment handed out to a class is read by students, and an open sign-up
+   * form lets any of them become a host — mint PINs, open the quiz editor, read
+   * every past result. Set `ALLOW_REGISTRATION=0` once the staff accounts exist
+   * and the server refuses new ones; the client then also stops advertising the
+   * teacher entrance, since with sign-up closed it is a door only staff can use.
+   *
+   * Defaults to open: a fresh install has no accounts at all, and a default that
+   * locked the first teacher out would be a worse trap than the one it prevents.
+   */
+  ALLOW_REGISTRATION: flag("ALLOW_REGISTRATION", true),
 } as const;

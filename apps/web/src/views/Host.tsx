@@ -10,6 +10,7 @@ import { Shape, SHAPE_NAMES } from "../components/Shape";
 import { SoundToggle } from "../components/SoundToggle";
 import { Timer } from "../components/Timer";
 import { useGameSocket } from "../useGameSocket";
+import { useServerConfig } from "../useServerConfig";
 import { useGameSound } from "../useGameSound";
 import { useQuizTheme } from "../theme";
 import { Dashboard } from "./Dashboard";
@@ -67,6 +68,7 @@ export function Host() {
 }
 
 function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
+  const { registrationEnabled } = useServerConfig();
   const [mode, setMode] = useState<"login" | "register">("login");
   // The seeded demo login saves typing under `bun dev`. A production build must
   // never prefill — nor even contain — a published credential pair on a real
@@ -122,15 +124,20 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
         <button className="btn dark block lg" type="submit" disabled={busy}>
           {mode === "login" ? "Sign in" : "Create account"}
         </button>
-        <button
-          type="button"
-          className="btn ghost on-paper block"
-          onClick={() => setMode(mode === "login" ? "register" : "login")}
-        >
-          {mode === "login"
-            ? "Need an account? Register"
-            : "Have an account? Sign in"}
-        </button>
+        {/* The server refuses /api/auth/register outright when sign-up is
+            closed; dropping the toggle keeps the form from offering a path
+            that can only end in a 403. */}
+        {registrationEnabled && (
+          <button
+            type="button"
+            className="btn ghost on-paper block"
+            onClick={() => setMode(mode === "login" ? "register" : "login")}
+          >
+            {mode === "login"
+              ? "Need an account? Register"
+              : "Have an account? Sign in"}
+          </button>
+        )}
       </form>
       {typeof YAHOOT_SAME_ORIGIN === "undefined" && (
         <p className="on-purple">

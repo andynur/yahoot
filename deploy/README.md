@@ -21,22 +21,24 @@ Caddy (:443, auto-TLS)  ──►  bun apps/server/index.ts (:3020)  ──►  
 Both honour the same non-negotiables: **single process** (Bun's WS pub/sub is
 per-process), state in one SQLite file on disk, migrations on boot.
 
-## The live deployment
+## What it runs on
 
-| | |
-|---|---|
-| URL | https://quiz.example.com |
-| Host | SumoPod VPS, Jakarta — 2 vCPU / 2 GB / 50 GB |
-| SSH | `ssh ubuntu@YOUR_VPS` (admin) · `ssh yahoot@YOUR_VPS` (app + CI) |
-| App dir | `/srv/yahoot` — database at `data/yahoot.db`, backups in `backups/` |
+A 2 vCPU / 2 GB / 50 GB VPS is comfortable. Measured on one over TLS at **250
+concurrent players**: answer round-trip p95 **18 ms**, fan-out 26 ms, **zero**
+dropped messages, peak **67 MB** RSS and **1.6 %** CPU. A 100-student class does
+not come close to loading that box, so the small tier is not a compromise.
 
-Measured against it over TLS at **250 concurrent players**: answer round-trip
-p95 **18 ms**, fan-out 26 ms, **zero** dropped messages, peak **67 MB** RSS and
-**1.6 %** CPU. A 100-student class does not come close to loading this box.
+The app lives in `/srv/yahoot` — database at `data/yahoot.db`, nightly copies in
+`backups/`.
 
-`quiz.example.com` is sslip.io resolving its own name to that IP — a real
-Let's Encrypt certificate, no domain registration. To move to a school domain,
-point an A record at the IP and re-run `setup.sh` with the new `DOMAIN`.
+No domain yet? sslip.io resolves an IP-derived hostname without registration
+(`<your-ip-with-dashes>.sslip.io`), and Let's Encrypt issues a real certificate
+for it. Swap in a school domain later by pointing an A record at the box and
+re-running `setup.sh` with the new `DOMAIN`.
+
+> This file is public. Keep the deployment's address, usernames and any
+> credential out of it — the operational details belong in your own notes, not
+> in the repo.
 
 ## First time
 

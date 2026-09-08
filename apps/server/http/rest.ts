@@ -4,6 +4,7 @@
  */
 import { DEFAULT_AVATAR, DEFAULT_THEME } from "@shared/protocol";
 import { all, db, fromJson, get, nowIso, run, tx } from "../db/db";
+import { env } from "../env";
 import { logWarn } from "../log";
 import { signTeacherToken } from "../auth/jwt";
 import * as engine from "../game/engine";
@@ -54,6 +55,11 @@ function insertQuestion(quizId: string, q: QuestionInput, position: number) {
 // --- auth ------------------------------------------------------------------
 
 const register = route(async (req) => {
+  // The real boundary. Hiding the form only removes the button; this removes
+  // the account, however the request was made.
+  if (!env.ALLOW_REGISTRATION)
+    throw new HttpError(403, "registration is closed on this server");
+
   const { email, password } = await parseBody(req, Credentials);
   if (get("select id from teachers where email = ?", email))
     throw new HttpError(409, "email already registered");
@@ -604,11 +610,24 @@ const health = route(async () => {
   );
 });
 
+/**
+ * The handful of server settings the browser needs to render itself correctly.
+ *
+ * It has to be fetched rather than baked in: one committed bundle is served by
+ * every deployment, so a build-time constant cannot say whether *this* server
+ * takes new teachers. Unauthenticated on purpose — it is read before anyone has
+ * signed in — so it must never grow a field that is not already public.
+ */
+const config = route(async () =>
+  json({ registrationEnabled: env.ALLOW_REGISTRATION }),
+);
+
 // --- routes map --------------------------------------------------------------
 
 export function makeRoutes() {
   return {
     "/api/health": { GET: health },
+    "/api/config": { GET: config },
     "/api/auth/register": { POST: register },
     "/api/auth/login": { POST: login },
     "/api/quizzes": { GET: listQuizzes, POST: createQuiz },

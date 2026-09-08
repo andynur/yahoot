@@ -149,7 +149,13 @@ export interface PublicResults {
   players: PublicResultPlayer[];
 }
 
+/** Server settings the page needs before anyone has signed in. */
+export interface ServerConfig {
+  registrationEnabled: boolean;
+}
+
 export const api = {
+  config: () => request<ServerConfig>("/api/config"),
   register: (email: string, password: string) =>
     request<AuthResponse>("/api/auth/register", {
       method: "POST",
