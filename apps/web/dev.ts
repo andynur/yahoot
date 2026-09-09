@@ -48,6 +48,10 @@ const server = Bun.serve({
   routes: {
     "/": homepage,
     "/host": homepage,
+    // The teacher's area has real sub-URLs (editor, reports) so a refresh keeps
+    // the page — production serves index.html for any extension-less path, and
+    // this is the development-server equivalent.
+    "/host/*": homepage,
     "/play": homepage,
     "/join": homepage,
     "/results": homepage,
