@@ -48,6 +48,14 @@ const LEADERBOARD_SIZE = 10;
 /** Server-side auto-close timers, keyed by PIN. Rebuilt from the store on restart. */
 const lockTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+/**
+ * How long a question is on screen before it accepts answers.
+ *
+ * Long enough to read the prompt and stop a mis-tap carried over from the last
+ * screen; short enough that a ten-question quiz does not gain half a minute.
+ */
+const LEAD_IN_MS = 3000;
+
 /** Cosmetic emoji-spam throttle, keyed by playerId. Not game state. */
 const lastReactAt = new Map<string, number>();
 const REACT_COOLDOWN_MS = 600;
@@ -98,6 +106,7 @@ function questionView(
     prompt: q.prompt,
     media: q.media,
     choices: q.choices,
+    startsAt: current.askedAt,
     deadline: current.deadline,
     maxPoints: q.maxPoints,
   };
@@ -113,7 +122,11 @@ function questionView(
 async function buildReveal(
   snap: Snapshot,
   index: number,
-): Promise<{ questionId: string; correctIndex: number; tally: number[] } | null> {
+): Promise<{
+  questionId: string;
+  correctIndex: number;
+  tally: number[];
+} | null> {
   const question = snap.questions[index];
   if (!question) return null;
   const answers = await store.getAnswers(snap.pin, index);
@@ -281,7 +294,12 @@ export async function handleAnswer(
   const current = snap?.current;
 
   const reject = (
-    reason: "closed" | "already_answered" | "wrong_question" | "not_a_player",
+    reason:
+      | "closed"
+      | "not_open_yet"
+      | "already_answered"
+      | "wrong_question"
+      | "not_a_player",
   ) => {
     logGame("answer", { pin, playerId, questionId, accepted: false, reason });
     return send(ws, { type: "ANSWER_REJECTED", questionId, reason });
@@ -294,6 +312,13 @@ export async function handleAnswer(
   // The server clock is the only authority on lateness.
   if (snap.state !== "QUESTION_ACTIVE" || receivedAt >= current.deadline)
     return reject("closed");
+  /*
+   * ...and on earliness. A client that ignored the lead-in and answered while
+   * the choices were still hidden would otherwise score as if it had answered
+   * instantly, which is the maximum. Same anti-cheat line as the deadline: the
+   * honest client cannot reach this, so only a tampered one is turned away.
+   */
+  if (receivedAt < current.askedAt) return reject("not_open_yet");
 
   const wrote = await store.recordAnswer(pin, current.index, playerId, {
     choiceIndex,
@@ -370,12 +395,23 @@ export async function hostStartQuestion(pin: string): Promise<void> {
     await store.savePreviousRanks(pin, await buildLeaderboard(pin));
   }
 
-  const askedAt = Date.now();
+  /*
+   * The question is published now but opens a moment later.
+   *
+   * A class that has just watched a scoreboard has thumbs hovering over a grid
+   * that is about to become four answer buttons; without a pause the first tap
+   * lands on an answer nobody has read. The lead-in is part of the server's
+   * clock, not a client animation: `askedAt` is where scoring starts, so the
+   * delay costs no answering time and no client can shorten it.
+   */
+  const askedAt = Date.now() + LEAD_IN_MS;
   const deadline = askedAt + q.timeLimitSeconds * 1000;
   snap.current = { questionId: q.id, index: nextIndex, askedAt, deadline };
   await store.saveSnapshot(snap);
 
-  scheduleLock(pin, deadline - askedAt);
+  // From *now*, not from askedAt — the lead-in is time the question is already
+  // published for, and closing it a lead-in early would cut the class short.
+  scheduleLock(pin, deadline - Date.now());
 
   logGame("question_open", {
     pin,
@@ -683,7 +719,12 @@ export async function sweepAbandoned(): Promise<string[]> {
       await store.forgetActive(pin);
       continue;
     }
-    if (!isAbandoned({ hostOnline: hostOnline(pin), idleMs: Date.now() - touchedAt }))
+    if (
+      !isAbandoned({
+        hostOnline: hostOnline(pin),
+        idleMs: Date.now() - touchedAt,
+      })
+    )
       continue;
 
     logGame("game_abandoned", { pin, idleMs: Date.now() - touchedAt });

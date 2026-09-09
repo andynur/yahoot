@@ -1829,3 +1829,89 @@ code {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+}
+
+/*
+ * The credit bar steps aside while a question is up.
+ *
+ * `.site-footer` is a sibling of the stage (App renders the view, then the
+ * footer), so the state the host is in can reach it. It stays on the lobby and
+ * the podium — where the room is reading the screen, not racing a timer — and
+ * the height it frees goes to the answer buttons, which is exactly when the
+ * layout is tightest.
+ */
+.screen.stage.playing ~ .site-footer {
+  display: none;
+}
+.screen.stage.playing {
+  padding-bottom: clamp(12px, 2.4vh, 30px);
+}
+
+/* Lead-in, and a prompt that reads from the back of the room ------------- */
+
+/*
+ * The prompt is the thing the class is trying to read; the answers are short
+ * labels next to a shape they can already recognise by colour. Feedback from a
+ * real room was that the two were too close in size — so the prompt is now
+ * roughly twice the answer text, and the picture gives up the height for it.
+ */
+.screen.stage .q-prompt {
+  font-size: clamp(1.3rem, min(4.4vw, 5.6vh), 3rem);
+  line-height: 1.15;
+  padding: clamp(12px, 2.6vh, 32px) clamp(16px, 3vw, 40px);
+}
+
+/* The phone shows the same prompt above its answer shapes. */
+.q-prompt.sm {
+  font-size: clamp(1.15rem, 4vw, 1.6rem);
+}
+
+/* The count that replaces the timer ring until the question opens. */
+.lead-in-count {
+  flex: none;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: var(--purple);
+  font-weight: 900;
+  font-size: 1.8rem;
+  animation: pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.answer-count.lead-in {
+  background: rgba(0, 0, 0, 0.28);
+  letter-spacing: 0.04em;
+}
+
+/*
+ * The sound and fullscreen buttons step back while a question is live.
+ *
+ * With the footer gone the answer grid runs to the bottom edge, and these two
+ * float over its right-hand corner. They are host controls nobody touches
+ * mid-question — and on the host screen the answers are plain divs, so this is
+ * about what the room sees, not about clicks. Hover or keyboard focus brings
+ * them straight back.
+ */
+.screen.stage.playing .sound-toggle,
+.screen.stage.playing .fs-toggle {
+  opacity: 0.18;
+}
+.screen.stage.playing .sound-toggle:hover,
+.screen.stage.playing .sound-toggle:focus-visible,
+.screen.stage.playing .fs-toggle:hover,
+.screen.stage.playing .fs-toggle:focus-visible {
+  opacity: 1;
+}
+
+/* The PIN is a number read off a wall — space it like one. */
+.input.pin-input {
+  letter-spacing: 0.35em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.input.pin-input::placeholder {
+  letter-spacing: 0.35em;
+}
+

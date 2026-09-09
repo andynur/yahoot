@@ -73,6 +73,16 @@ export const QuestionView = z.object({
   prompt: z.string(),
   media: QuestionMedia,
   choices: z.array(z.string()).min(2).max(6),
+  /**
+   * Absolute epoch-ms instant answers start being accepted.
+   *
+   * A question is published a moment before it opens: the room reads the prompt
+   * while the choices are still hidden, so a student mid-tap on the last screen
+   * cannot land on an answer they never saw. The server owns this instant for
+   * the same reason it owns `deadline` — it is also where the score clock
+   * starts, so a lead-in costs nobody any answering time.
+   */
+  startsAt: z.number().int().positive(),
   /** absolute epoch-ms instant the server stops accepting answers */
   deadline: z.number().int().positive(),
   maxPoints: z.number().int().positive(),
@@ -250,6 +260,9 @@ export const AnswerRejected = z.object({
   questionId: z.string(),
   reason: z.enum([
     "closed",
+    // Sent before `startsAt` — only reachable by a client that skipped the
+    // lead-in, which is exactly the early tap the lead-in exists to stop.
+    "not_open_yet",
     "already_answered",
     "wrong_question",
     "not_a_player",

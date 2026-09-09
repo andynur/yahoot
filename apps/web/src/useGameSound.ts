@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { GameState } from "@shared/protocol";
+import { SCORE_COUNT_MS } from "./components/Leaderboard";
 import {
   sfx,
   startLobbyLoop,
@@ -58,6 +59,9 @@ export function useGameSound(game: Game, role: "host" | "player"): void {
         break;
       case "LEADERBOARD":
         sfx.leaderboard();
+        // The projector counts the scores up out loud; a phone showing one
+        // number does not need a drumroll under it.
+        if (role === "host") sfx.scoreCount(SCORE_COUNT_MS);
         break;
       case "ENDED":
         sfx.fanfare();
@@ -73,13 +77,28 @@ export function useGameSound(game: Game, role: "host" | "player"): void {
   }, [game.state, role]);
 
   // --- a new question opens ------------------------------------------------
+  //
+  // Two cues now, because a question arrives before it is answerable: the
+  // lead-in figure when it appears, and the original sting when the choices
+  // actually open. The second is scheduled off the server's `startsAt`, so it
+  // lands with the buttons rather than a render or two away from them.
   useEffect(() => {
     const id = game.question?.id ?? null;
     if (id === prevQuestionId.current) return;
     prevQuestionId.current = id;
     lastTickSecond.current = Number.POSITIVE_INFINITY;
-    if (id && game.state === "QUESTION_ACTIVE") sfx.questionStart();
-  }, [game.question?.id, game.state]);
+    if (!id || game.state !== "QUESTION_ACTIVE") return;
+
+    const startsAt = game.question?.startsAt;
+    const wait = startsAt ? startsAt - Date.now() : 0;
+    if (wait <= 0) {
+      sfx.questionStart();
+      return;
+    }
+    sfx.getReady();
+    const timer = setTimeout(() => sfx.questionStart(), wait);
+    return () => clearTimeout(timer);
+  }, [game.question?.id, game.question?.startsAt, game.state]);
 
   // --- countdown ticks -----------------------------------------------------
   useEffect(() => {

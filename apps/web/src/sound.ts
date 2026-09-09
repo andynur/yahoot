@@ -180,6 +180,26 @@ export const sfx = {
   /** A player's name pops into the lobby. */
   join: () => tone({ freq: N.E5, dur: 0.1, type: "sine", gain: 0.4 }),
 
+  /**
+   * The lead-in: a question has appeared but is not answerable yet.
+   *
+   * A rising three-note figure, so the room hears the change of screen even
+   * when it is looking at the teacher rather than the projector, and knows
+   * something is about to be tappable.
+   */
+  getReady: () => {
+    noise(0.45, 0.18, 200, 1400);
+    melody(
+      [
+        [N.G4, 0, 0.22],
+        [N.C5, 0.4, 0.22],
+        [N.E5, 0.8, 0.28],
+      ],
+      "sine",
+      0.34,
+    );
+  },
+
   /** A question opens. */
   questionStart: () => {
     noise(0.35, 0.22, 300, 2000);
@@ -237,6 +257,34 @@ export const sfx = {
       "sawtooth",
       0.32,
     ),
+
+  /**
+   * Ticks under the scoreboard's counting scores.
+   *
+   * Scheduled in one go rather than driven by a timer: the Web Audio clock is
+   * sample-accurate, and a setInterval racing React's animation frames would
+   * drift audibly against the numbers. `ms` should match the count-up.
+   */
+  scoreCount: (ms: number) => {
+    const steps = Math.max(4, Math.min(18, Math.round(ms / 55)));
+    for (let i = 0; i < steps; i++) {
+      tone({
+        freq: 520 + (i / steps) * 260, // rises as the numbers climb
+        at: (i / steps) * (ms / 1000),
+        dur: 0.05,
+        type: "square",
+        gain: 0.1,
+      });
+    }
+    // The landing note, once the totals have settled.
+    tone({
+      freq: N.C6,
+      at: ms / 1000 + 0.04,
+      dur: 0.22,
+      type: "triangle",
+      gain: 0.32,
+    });
+  },
 
   /** Scoreboard slides in. */
   leaderboard: () => {
