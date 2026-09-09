@@ -2031,6 +2031,115 @@ a.btn {
   color: var(--muted);
 }
 
+/* Dashboard totals ------------------------------------------------------- */
+
+/*
+ * Four counts, not a chart: there is no series to compare and no shape to a
+ * single number, so a plot would be decoration. The values wear ink colours
+ * rather than accent ones — nothing here is a status anybody has to act on —
+ * and they use proportional figures, because tabular digits give every glyph
+ * the width of a zero and make a number like 121 look gappy at this size.
+ */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: #fff;
+  border-radius: 12px;
+  padding: 14px 10px 12px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.14);
+}
+.stat-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.stat-value {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.stat-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-align: center;
+}
+/* Spans the row under the tiles rather than becoming a fifth column. */
+.stat-footnote {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #d9c9ff;
+}
+
+@media (max-width: 560px) {
+  .stat-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Quiz list controls ----------------------------------------------------- */
+
+/*
+ * Search, sort and page size in one row above the list — the search box takes
+ * whatever width is left, because it is the control a teacher reaches for when
+ * the list has grown past scanning.
+ */
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.list-controls .input.search {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.list-controls .control {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.list-controls .control-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d9c9ff;
+}
+.input.select {
+  width: auto;
+  padding-right: 30px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.pager-count {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #d9c9ff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The quiz row's meta chips sit on white, like the reports rows do. */
+.quiz-row-main .session-meta {
+  margin-top: 3px;
+}
+
 /* Language switch -------------------------------------------------------- */
 
 .lang-toggle {

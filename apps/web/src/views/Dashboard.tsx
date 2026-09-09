@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { QuestionKind } from "@shared/protocol";
 import {
   DEFAULT_THEME,
@@ -13,17 +13,27 @@ import {
   type QuestionDraft,
   type QuizDetail,
   type QuizSummary,
+  type TeacherStats,
 } from "../api";
 import { Media } from "../components/Media";
 import { Shape } from "../components/Shape";
 import { CSV_TEMPLATE, questionsFromCsv } from "../csv";
 import { downloadText } from "../download";
+import { formatWhen } from "../format";
+import { confirmDialog } from "../components/Dialog";
+import { LanguageToggle } from "../components/LanguageToggle";
+import { usePlural, useT } from "../i18n";
 import { downscaleImage, formatBytes } from "../image";
+import { hostPath, navigate, parseHostRoute, usePath } from "../router";
 import { THEME_LABEL, THEME_SWATCH, useQuizTheme } from "../theme";
 import { Reports } from "./Reports";
 
-type Editing = { mode: "new" } | { mode: "edit"; quiz: QuizDetail } | null;
-
+/**
+ * The teacher's area, dispatched from the URL rather than from local state.
+ *
+ * See `parseHostRoute` — every view here has an address, so a refresh in the
+ * middle of writing a question keeps the question.
+ */
 export function Dashboard({
   onHost,
   onLogout,
@@ -31,11 +41,174 @@ export function Dashboard({
   onHost: (pin: string, quizTitle: string) => void;
   onLogout: () => void;
 }) {
+  const route = parseHostRoute(usePath());
+
+  if (route.view === "reports" || route.view === "report") {
+    return (
+      <Reports
+        sessionId={route.view === "report" ? route.id : null}
+        onBack={() => navigate(hostPath.list)}
+      />
+    );
+  }
+
+  if (route.view === "new" || route.view === "edit") {
+    return (
+      <QuizEditorPage
+        quizId={route.view === "edit" ? route.id : null}
+        onDone={() => navigate(hostPath.list)}
+      />
+    );
+  }
+
+  return <QuizList onHost={onHost} onLogout={onLogout} />;
+}
+
+type SortKey = "newest" | "oldest" | "most" | "fewest";
+
+/**
+ * The orderings offered above the quiz list.
+ *
+ * "Newest" is by `updated_at`, not creation: it is the date each row displays,
+ * and a list whose order disagrees with the dates printed on it reads as a bug.
+ * A brand-new quiz has the two timestamps equal anyway.
+ */
+const SORTS: Record<SortKey, (a: QuizSummary, b: QuizSummary) => number> = {
+  newest: (a, b) => b.updated_at.localeCompare(a.updated_at),
+  oldest: (a, b) => a.updated_at.localeCompare(b.updated_at),
+  most: (a, b) => b.question_count - a.question_count,
+  fewest: (a, b) => a.question_count - b.question_count,
+};
+
+/**
+ * Running totals across everything this teacher has ever hosted.
+ *
+ * Four counts and a date — deliberately not a chart. There is no series here to
+ * compare and no shape to a single number, so a plot would be decoration; the
+ * numbers are the visualisation. The emoji stand in for the column headings a
+ * four-item row has no space for, and the values wear ink colours rather than
+ * accent ones, so nothing here reads as a status the teacher has to act on.
+ */
+function StatRow({ stats }: { stats: TeacherStats | null }) {
+  const t = useT();
+  // Rendered even before the numbers land, so the page does not jump when they
+  // do — a dashboard that reflows under the cursor loses a click.
+  const tiles = [
+    { icon: "📚", label: t("stats.quizzes"), value: stats?.quizzes },
+    { icon: "🎮", label: t("stats.games"), value: stats?.gamesPlayed },
+    { icon: "👥", label: t("stats.players"), value: stats?.playerEntries },
+    { icon: "🏆", label: t("stats.biggest"), value: stats?.biggestClass },
+  ];
+
+  return (
+    <section className="stat-row" aria-label={t("stats.label")}>
+      {tiles.map((t) => (
+        <div key={t.label} className="stat-tile">
+          <span className="stat-icon" aria-hidden="true">
+            {t.icon}
+          </span>
+          <span className="stat-value">
+            {t.value === undefined ? "—" : t.value.toLocaleString()}
+          </span>
+          <span className="stat-label">{t.label}</span>
+        </div>
+      ))}
+      {stats?.lastPlayed && (
+        <p className="stat-footnote">
+          {t("stats.lastGame", { when: formatWhen(stats.lastPlayed) })}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Loads the quiz named in the URL, then hands it to the editor.
+ *
+ * The list used to fetch the quiz and pass the object into component state,
+ * which is exactly what a reload destroyed. The id in the path is the durable
+ * part, so the editor route re-fetches from it.
+ */
+function QuizEditorPage({
+  quizId,
+  onDone,
+}: {
+  quizId: string | null;
+  onDone: () => void;
+}) {
+  const t = useT();
+  const [quiz, setQuiz] = useState<QuizDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!quizId) return;
+    let cancelled = false;
+    setQuiz(null);
+    api
+      .getQuiz(quizId)
+      .then((r) => !cancelled && setQuiz(r.quiz))
+      .catch(
+        (e) =>
+          !cancelled &&
+          setError(e instanceof Error ? e.message : "could not load the quiz"),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [quizId]);
+
+  if (error) {
+    return (
+      <div className="screen">
+        <header className="row between">
+          <h1 className="brand sm">{t("ed.quiz")}</h1>
+          <button className="link" onClick={onDone}>
+            {t("rep.backToQuizzes")}
+          </button>
+        </header>
+        <p className="notice warn">{error}</p>
+      </div>
+    );
+  }
+
+  if (quizId && !quiz) {
+    return (
+      <div className="screen center">
+        <p className="on-purple big dots">{t("ed.loadingQuiz")}</p>
+      </div>
+    );
+  }
+
+  return <QuizEditor initial={quiz} onDone={onDone} onCancel={onDone} />;
+}
+
+function QuizList({
+  onHost,
+  onLogout,
+}: {
+  onHost: (pin: string, quizTitle: string) => void;
+  onLogout: () => void;
+}) {
+  const t = useT();
+  const plural = usePlural();
   const [quizzes, setQuizzes] = useState<QuizSummary[] | null>(null);
-  const [editing, setEditing] = useState<Editing>(null);
-  const [showReports, setShowReports] = useState(false);
+  const [stats, setStats] = useState<TeacherStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  /*
+   * Search, sort and paging all happen here rather than on the server.
+   *
+   * A teacher owns tens of quizzes, not thousands, and the list endpoint
+   * already returns the lot — so filtering in the browser is instant, costs no
+   * round trip per keystroke, and needs no loading state. If a teacher ever has
+   * enough quizzes for this to strain, the fix is a paged endpoint, not a
+   * spinner on every letter typed.
+   */
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("newest");
+  const [pageSize, setPageSize] = useState(5);
+  const [page, setPage] = useState(1);
 
   const load = async () => {
     setError(null);
@@ -48,77 +221,132 @@ export function Dashboard({
 
   useEffect(() => {
     void load();
+    // Separate from the quiz list on purpose: totals are nice to have, and a
+    // failure to count them must not stop a teacher hosting a lesson.
+    api
+      .stats()
+      .then(setStats)
+      .catch(() => {});
   }, []);
 
-  if (showReports) {
-    return <Reports onBack={() => setShowReports(false)} />;
-  }
-
-  if (editing) {
-    return (
-      <QuizEditor
-        initial={editing.mode === "edit" ? editing.quiz : null}
-        onDone={async () => {
-          setEditing(null);
-          await load();
-        }}
-        onCancel={() => setEditing(null)}
-      />
+  const matched = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const list = (quizzes ?? []).filter((q) =>
+      needle ? q.title.toLowerCase().includes(needle) : true,
     );
-  }
+    return [...list].sort(SORTS[sort]);
+  }, [quizzes, query, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(matched.length / pageSize));
+  // A filter that shrinks the list can strand the reader on a page that no
+  // longer exists; clamp on render rather than trying to catch every change.
+  const current = Math.min(page, pageCount);
+  const visible = matched.slice((current - 1) * pageSize, current * pageSize);
 
   return (
     <div className="screen">
       <header className="row between">
         <h1 className="brand sm">
-          <span className="k">Y</span> Dashboard
+          <span className="k">Y</span> {t("dash.title")}
         </h1>
         <div className="row">
-          <button className="link" onClick={() => setShowReports(true)}>
-            Reports
+          <LanguageToggle />
+          <button className="link" onClick={() => navigate(hostPath.reports)}>
+            {t("dash.reports")}
           </button>
           <button className="link" onClick={onLogout}>
-            Sign out
+            {t("dash.signOut")}
           </button>
         </div>
       </header>
 
-      <p className="tagline">
-        Your quizzes — edit, then host one on the big screen.
-      </p>
+      <p className="tagline">{t("dash.tagline")}</p>
+
+      <StatRow stats={stats} />
+
       {error && <p className="notice warn">{error}</p>}
+
+      {quizzes && quizzes.length > 0 && (
+        <div className="list-controls">
+          <input
+            className="input search"
+            type="search"
+            placeholder={t("dash.search")}
+            aria-label={t("dash.searchLabel")}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+          />
+          <label className="control">
+            <span className="control-label">{t("dash.sort")}</span>
+            <select
+              className="input select"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as SortKey);
+                setPage(1);
+              }}
+            >
+              <option value="newest">{t("dash.sort.newest")}</option>
+              <option value="oldest">{t("dash.sort.oldest")}</option>
+              <option value="most">{t("dash.sort.most")}</option>
+              <option value="fewest">{t("dash.sort.fewest")}</option>
+            </select>
+          </label>
+          <label className="control">
+            <span className="control-label">{t("dash.show")}</span>
+            <select
+              className="input select"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+            </select>
+          </label>
+        </div>
+      )}
 
       <div className="quiz-list">
         {quizzes?.length === 0 && (
+          <p className="on-purple">{t("dash.empty")}</p>
+        )}
+        {quizzes && quizzes.length > 0 && matched.length === 0 && (
           <p className="on-purple">
-            No quizzes yet. Create your first one below.
+            {t("dash.noMatch", { query: query.trim() })}
           </p>
         )}
-        {quizzes?.map((q) => (
+        {visible.map((q) => (
           <div key={q.id} className="quiz-row">
             <div className="quiz-row-main">
               <strong>{q.title}</strong>
-              <span className="muted">
-                {q.question_count} question{q.question_count === 1 ? "" : "s"}
+              <span className="session-meta">
+                <span className="meta-item">
+                  📝 {q.question_count}{" "}
+                  {plural(
+                    q.question_count,
+                    "common.question_one",
+                    "common.question_other",
+                  )}
+                </span>
+                <span className="meta-item">
+                  🕒 {t("dash.updated", { when: formatWhen(q.updated_at) })}
+                </span>
               </span>
             </div>
             <div className="row">
               <button
                 className="btn ghost on-paper"
                 disabled={busyId === q.id}
-                onClick={async () => {
-                  setError(null);
-                  try {
-                    const { quiz } = await api.getQuiz(q.id);
-                    setEditing({ mode: "edit", quiz });
-                  } catch (err) {
-                    setError(
-                      err instanceof Error ? err.message : "load failed",
-                    );
-                  }
-                }}
+                onClick={() => navigate(hostPath.edit(q.id))}
               >
-                Edit
+                {t("dash.edit")}
               </button>
               <button
                 className="btn green"
@@ -138,18 +366,20 @@ export function Dashboard({
                   }
                 }}
               >
-                Host
+                {t("dash.host")}
               </button>
               <button
                 className="btn dark"
                 disabled={busyId === q.id}
                 onClick={async () => {
-                  if (
-                    !confirm(
-                      `Delete "${q.title}"?\n\nPast game results for this quiz are deleted too. This cannot be undone.`,
-                    )
-                  )
-                    return;
+                  const ok = await confirmDialog({
+                    emoji: "🗑️",
+                    title: t("dialog.deleteQuiz.title"),
+                    body: t("dialog.deleteQuiz.body", { title: q.title }),
+                    confirmLabel: t("dialog.deleteQuiz.confirm"),
+                    danger: true,
+                  });
+                  if (!ok) return;
                   setBusyId(q.id);
                   try {
                     await api.deleteQuiz(q.id);
@@ -163,18 +393,41 @@ export function Dashboard({
                   }
                 }}
               >
-                Delete
+                {t("common.delete")}
               </button>
             </div>
           </div>
         ))}
       </div>
 
-      <button
-        className="btn green lg"
-        onClick={() => setEditing({ mode: "new" })}
-      >
-        + New quiz
+      {matched.length > pageSize && (
+        <nav className="pager" aria-label={t("dash.pagesLabel")}>
+          <button
+            className="btn ghost sm"
+            disabled={current <= 1}
+            onClick={() => setPage(current - 1)}
+          >
+            {t("dash.prev")}
+          </button>
+          <span className="pager-count">
+            {t("dash.range", {
+              from: (current - 1) * pageSize + 1,
+              to: Math.min(current * pageSize, matched.length),
+              total: matched.length,
+            })}
+          </span>
+          <button
+            className="btn ghost sm"
+            disabled={current >= pageCount}
+            onClick={() => setPage(current + 1)}
+          >
+            {t("dash.next")}
+          </button>
+        </nav>
+      )}
+
+      <button className="btn green lg" onClick={() => navigate(hostPath.new)}>
+        {t("dash.newQuiz")}
       </button>
     </div>
   );
@@ -193,6 +446,7 @@ function QuizEditor({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [defaultTime, setDefaultTime] = useState(
     initial?.defaultTimeLimitSeconds ?? 20,
@@ -284,15 +538,17 @@ function QuizEditor({
   return (
     <div className="screen">
       <header className="row between">
-        <h1 className="brand sm">{initial ? "Edit quiz" : "New quiz"}</h1>
+        <h1 className="brand sm">
+          {initial ? t("ed.editQuiz") : t("ed.newQuiz")}
+        </h1>
         <button className="link" onClick={onCancel}>
-          Cancel
+          {t("common.cancel")}
         </button>
       </header>
 
       <input
         className="input title-input"
-        placeholder="Quiz title"
+        placeholder={t("ed.quizTitle")}
         value={title}
         maxLength={200}
         onChange={(e) => setTitle(e.target.value)}
@@ -344,7 +600,7 @@ function QuizEditor({
             ])
           }
         >
-          + Multiple choice
+          {t("ed.addMultiple")}
         </button>
         <button
           className="btn ghost"
@@ -358,17 +614,17 @@ function QuizEditor({
             ])
           }
         >
-          + True / False
+          {t("ed.addTrueFalse")}
         </button>
 
         <button className="btn ghost" onClick={() => csvRef.current?.click()}>
-          ⬆ Import CSV
+          {t("ed.importCsv")}
         </button>
         <button
           className="btn ghost"
           onClick={() => downloadText("quiz-template.csv", CSV_TEMPLATE)}
         >
-          ⬇ CSV template
+          {t("ed.csvTemplate")}
         </button>
         <input
           ref={csvRef}
@@ -396,8 +652,13 @@ function QuizEditor({
             }
             setImportNote([
               imported.length
-                ? `Imported ${imported.length} question${imported.length === 1 ? "" : "s"}.`
-                : "Nothing imported.",
+                ? t(
+                    imported.length === 1
+                      ? "ed.imported_one"
+                      : "ed.imported_other",
+                    { count: imported.length },
+                  )
+                : t("ed.importedNone"),
               ...errors,
             ]);
           }}
@@ -410,7 +671,7 @@ function QuizEditor({
             <div key={i}>{line}</div>
           ))}
           <button className="link" onClick={() => setImportNote(null)}>
-            Dismiss
+            {t("ed.dismiss")}
           </button>
         </div>
       )}
@@ -419,10 +680,14 @@ function QuizEditor({
 
       <div className="row wrap editor-actions">
         <button className="btn green lg" onClick={save} disabled={saving}>
-          {saving ? "Saving…" : initial ? "Save changes" : "Create quiz"}
+          {saving
+            ? t("common.saving")
+            : initial
+              ? t("ed.saveChanges")
+              : t("ed.createQuiz")}
         </button>
         <button className="btn dark lg" onClick={onCancel} disabled={saving}>
-          Discard
+          {t("ed.discard")}
         </button>
       </div>
     </div>
@@ -454,17 +719,18 @@ function QuizSettings({
   onTheme: (t: QuizTheme) => void;
   onApplyToAll: () => void;
 }) {
+  const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [applied, setApplied] = useState(false);
 
   return (
     <section className="panel quiz-settings">
-      <h3 className="settings-title">Quiz settings</h3>
+      <h3 className="settings-title">{t("ed.settings")}</h3>
 
       <div className="row wrap q-meta">
         <label className="field">
-          <span className="label">Default time (sec)</span>
+          <span className="label">{t("ed.defaultTime")}</span>
           <input
             className="input sm"
             type="number"
@@ -475,7 +741,7 @@ function QuizSettings({
           />
         </label>
         <label className="field">
-          <span className="label">Default points</span>
+          <span className="label">{t("ed.defaultPoints")}</span>
           <input
             className="input sm"
             type="number"
@@ -507,7 +773,7 @@ function QuizSettings({
       </div>
 
       <div className="stack sm-gap">
-        <span className="label">Showcase background</span>
+        <span className="label">{t("ed.background")}</span>
         <div className="theme-grid">
           {THEME_PRESETS.map((preset) => (
             <button
@@ -555,7 +821,7 @@ function QuizSettings({
           />
           <input
             className="input"
-            placeholder="…or paste an image URL (optional)"
+            placeholder={t("ed.pasteImageUrl")}
             value={theme.image ?? ""}
             onChange={(e) =>
               onTheme({ ...theme, image: e.target.value || undefined })
@@ -565,7 +831,7 @@ function QuizSettings({
             <button
               className="icon-btn danger"
               type="button"
-              aria-label="Remove background image"
+              aria-label={t("ed.removeBackground")}
               onClick={() => onTheme({ preset: theme.preset })}
             >
               ✕
@@ -599,6 +865,7 @@ function QuestionCard({
   onRemove: () => void;
   onMove: (dir: -1 | 1) => void;
 }) {
+  const t = useT();
   const q = value;
 
   const setKind = (kind: QuestionKind) => {
@@ -644,7 +911,7 @@ function QuestionCard({
             className="icon-btn"
             disabled={index === 0}
             onClick={() => onMove(-1)}
-            aria-label="Move up"
+            aria-label={t("ed.moveUp")}
           >
             ↑
           </button>
@@ -652,7 +919,7 @@ function QuestionCard({
             className="icon-btn"
             disabled={index === total - 1}
             onClick={() => onMove(1)}
-            aria-label="Move down"
+            aria-label={t("ed.moveDown")}
           >
             ↓
           </button>
@@ -660,7 +927,7 @@ function QuestionCard({
             className="icon-btn danger"
             disabled={total === 1}
             onClick={onRemove}
-            aria-label="Delete question"
+            aria-label={t("ed.deleteQuestion")}
           >
             ✕
           </button>
@@ -669,7 +936,7 @@ function QuestionCard({
 
       <textarea
         className="input q-prompt-input"
-        placeholder="Type the question…"
+        placeholder={t("ed.typeQuestion")}
         rows={2}
         maxLength={500}
         value={q.prompt}
@@ -696,13 +963,13 @@ function QuestionCard({
               </span>
               <input
                 className="choice-input"
-                placeholder={`Answer ${i + 1}`}
+                placeholder={t("ed.answerN", { n: i + 1 })}
                 value={choice}
                 disabled={disabled}
                 maxLength={200}
                 onChange={(e) => setChoice(i, e.target.value)}
               />
-              <label className="choice-correct" title="Correct answer">
+              <label className="choice-correct" title={t("ed.correctAnswer")}>
                 <input
                   type="radio"
                   name={`correct-${index}`}
@@ -723,7 +990,7 @@ function QuestionCard({
                           : q.correctIndex,
                     })
                   }
-                  aria-label="Remove answer"
+                  aria-label={t("ed.removeAnswer")}
                 >
                   −
                 </button>
@@ -743,7 +1010,7 @@ function QuestionCard({
 
       <div className="row wrap q-meta">
         <label className="field">
-          <span className="label">Time (sec)</span>
+          <span className="label">{t("ed.time")}</span>
           <input
             className="input sm"
             type="number"
@@ -759,7 +1026,7 @@ function QuestionCard({
           />
         </label>
         <label className="field">
-          <span className="label">Points</span>
+          <span className="label">{t("ed.points")}</span>
           <input
             className="input sm"
             type="number"
@@ -787,6 +1054,7 @@ function MediaEditor({
   media: QuestionDraft["media"];
   onChange: (m: QuestionDraft["media"]) => void;
 }) {
+  const t = useT();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -864,7 +1132,7 @@ function MediaEditor({
             />
             <input
               className="input"
-              placeholder="…or paste an image URL"
+              placeholder={t("ed.pasteImageUrlShort")}
               value={url}
               onChange={(e) => onChange({ kind: "image", url: e.target.value })}
             />
@@ -878,7 +1146,7 @@ function MediaEditor({
         <div className="stack sm-gap">
           <input
             className="input"
-            placeholder="Paste a YouTube link"
+            placeholder={t("ed.pasteYouTube")}
             value={url}
             onChange={(e) => onChange({ kind: "video", url: e.target.value })}
           />
