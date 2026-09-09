@@ -7,6 +7,7 @@
  * Drawing it means the card is composed for where it actually gets pasted.
  */
 import { DEFAULT_THEME, type QuizTheme } from "@shared/wire";
+import { formatDate } from "./format";
 import { THEME_SWATCH } from "./themePresets";
 
 /** Just enough of a result row to draw. Host rows and public rows both fit. */
@@ -133,16 +134,6 @@ export function formatScore(score: number): string {
   return score.toLocaleString();
 }
 
-function formatDate(iso: string | undefined): string {
-  const date = iso ? new Date(iso) : new Date();
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
 /**
  * Draw the card. Returns a PNG blob.
  *
@@ -205,7 +196,9 @@ export async function renderShareCard(input: CardInput): Promise<Blob> {
   const meta = [
     `${players.length} ${players.length === 1 ? "player" : "players"}`,
     `${input.questionCount} ${input.questionCount === 1 ? "question" : "questions"}`,
-    formatDate(input.endedAt),
+    // The card is composed the moment a game ends, so "now" is the honest
+    // stand-in on the rare draw that happens before the session row is written.
+    formatDate(input.endedAt ?? new Date().toISOString()),
   ]
     .filter(Boolean)
     .join("  ·  ");

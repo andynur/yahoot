@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { LeaderboardRow } from "@shared/protocol";
 import { api, type PublicResults as Results } from "../api";
 import { Podium } from "../components/Podium";
+import { formatDate } from "../format";
 import { usePath } from "../router";
 import { useQuizTheme } from "../theme";
 
@@ -85,11 +86,7 @@ export function PublicResults() {
         · {data.questionCount}{" "}
         {data.questionCount === 1 ? "question" : "questions"}
         {ended && !Number.isNaN(ended.getTime())
-          ? ` · ${ended.toLocaleDateString(undefined, {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}`
+          ? ` · ${formatDate(data.endedAt)}`
           : ""}
       </p>
 
