@@ -1525,12 +1525,6 @@ code {
 }
 
 /* Confirmation that what got copied is what the teacher expected. */
-.share-preview {
-  width: min(420px, 88vw);
-  border-radius: 10px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-}
-
 .share-link {
   display: flex;
   flex-direction: column;
@@ -1829,7 +1823,6 @@ code {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-}
 
 /*
  * The credit bar steps aside while a question is up.
@@ -1845,6 +1838,24 @@ code {
 }
 .screen.stage.playing {
   padding-bottom: clamp(12px, 2.4vh, 30px);
+}
+
+/* Reports row actions ---------------------------------------------------- */
+
+/*
+ * "View podium" is an anchor, not a button: it opens a real URL in a new tab,
+ * so it must survive a middle-click and a copy-link. `.btn` is written for
+ * <button>, which centres its own text — an anchor needs to be told.
+ */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+.report-actions {
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 /* Lead-in, and a prompt that reads from the back of the room ------------- */
@@ -1913,6 +1924,111 @@ code {
 }
 .input.pin-input::placeholder {
   letter-spacing: 0.35em;
+}
+
+/* Session meta line ------------------------------------------------------ */
+
+/*
+ * "PIN 152793 · 9/9/2026, 9:33:53 PM · 1 player" was one grey run-on sentence
+ * with a machine timestamp in the middle of it. The facts are separated into
+ * chips instead, each with the emoji that says which fact it is, and the PIN —
+ * the one part anybody reads twice — gets tabular figures and the room's own
+ * grouping.
+ */
+.session-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.session-meta .meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.session-meta .meta-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(70, 23, 143, 0.08);
+  color: var(--purple);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.session-meta .meta-pin b {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  font-weight: 900;
+}
+.session-meta .is-live {
+  color: var(--red);
+}
+.session-meta .is-shared {
+  color: var(--green);
+}
+
+/* The same line on a purple backdrop, where grey would disappear. */
+.session-meta.on-dark {
+  color: #d9c9ff;
+}
+.session-meta.on-dark .meta-pin {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.session-meta.on-dark .is-live {
+  color: #ff8fa3;
+}
+.session-meta.on-dark .is-shared {
+  color: #9fe08a;
+}
+
+/*
+ * "View podium" is the celebratory action next to the workmanlike green
+ * "View report" — amber reads as the trophy of the pair without competing with
+ * the red we use for a wrong answer.
+ */
+.btn.amber {
+  --btn-bg: #ef6c1a;
+  --btn-shadow: #b84f0c;
+}
+
+/*
+ * The share panel on a white card.
+ *
+ * These styles were written for the podium, where everything sits on a dark
+ * purple backdrop — dropped into the report page's white panel, the link box
+ * turned into a grey slab and the note text went white-on-white. Same markup,
+ * repainted for paper.
+ */
+.panel .share-result {
+  width: 100%;
+  align-items: stretch;
+}
+.panel .share-note {
+  color: var(--muted);
+  text-shadow: none;
+}
+.panel .share-note.is-error {
+  color: var(--red-d);
+}
+.panel .share-link {
+  background: rgba(70, 23, 143, 0.05);
+  border: 1px solid rgba(70, 23, 143, 0.14);
+}
+.panel .share-link-label {
+  color: var(--muted);
+}
+.panel .share-link a {
+  color: var(--purple-2);
+}
+.panel .share-link .btn.ghost {
+  border-color: #d0d0dd;
+  color: var(--muted);
 }
 
 /* Language switch -------------------------------------------------------- */

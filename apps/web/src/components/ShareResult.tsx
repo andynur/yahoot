@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "../api";
 import {
   copyCard,
@@ -8,6 +8,8 @@ import {
 } from "../clipboard";
 import { downloadBlob } from "../download";
 import { buildRecap, renderShareCard, type CardInput } from "../shareCard";
+import { useT } from "../i18n";
+import { confirmDialog } from "./Dialog";
 
 type Status = "idle" | "working" | "done" | "error";
 
@@ -22,23 +24,36 @@ type Status = "idle" | "working" | "done" | "error";
  * Publishing is deliberately not automatic at game end — the page carries every
  * student's nickname and score, so it waits for the teacher to ask.
  */
-export function ShareResult({ pin }: { pin: string }) {
+export function ShareResult({
+  pin,
+  initialToken = null,
+}: {
+  pin: string;
+  /**
+   * A link this game already has.
+   *
+   * The podium mints one on the spot, but the reports page opens on a game that
+   * finished days ago — and possibly on a podium the teacher never saw, because
+   * the tab was closed before the last question. Seeding the link means that
+   * page opens already showing what is published, rather than offering to
+   * publish something that is public already.
+   */
+  initialToken?: string | null;
+}) {
+  const t = useT();
   const [status, setStatus] = useState<Status>("idle");
   const [note, setNote] = useState("");
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(
+    initialToken ? `${window.location.origin}/r/${initialToken}` : null,
+  );
+  /*
+   * The card is kept, but never shown. It used to be previewed here at 420px,
+   * which on the podium screen pushed the runners-up and the link off the
+   * bottom of the projector — and the teacher has just watched the real podium
+   * animate in above it, so the thumbnail was showing them what they could
+   * already see. "Save image" and the clipboard still use this blob.
+   */
   const [card, setCard] = useState<Blob | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-
-  // A blob URL is a live handle — let it go when the image changes or unmounts.
-  useEffect(() => {
-    if (!card) {
-      setPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(card);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [card]);
 
   /**
    * Everything the clipboard needs. Started, not awaited, by the click handler:
@@ -97,7 +112,7 @@ export function ShareResult({ pin }: { pin: string }) {
       setLink(null);
       setCard(null);
       setStatus("idle");
-      setNote("Link withdrawn — it no longer opens.");
+      setNote(t("share.linkWithdrawn"));
     } catch (err) {
       setNote(
         err instanceof Error ? err.message : "could not withdraw the link",
@@ -111,14 +126,18 @@ export function ShareResult({ pin }: { pin: string }) {
     <div className="share-result">
       <div className="share-actions">
         <button className="btn lg" onClick={onShare} disabled={busy}>
-          {busy ? "Preparing…" : link ? "Copy again" : "Share result"}
+          {busy
+            ? t("share.preparing")
+            : link
+              ? t("share.copyImage")
+              : t("share.shareResult")}
         </button>
         {card && (
           <button
             className="btn ghost"
             onClick={() => downloadBlob(`yahoot-${pin}.png`, card)}
           >
-            Save image
+            {t("share.saveImage")}
           </button>
         )}
       </div>
@@ -129,13 +148,9 @@ export function ShareResult({ pin }: { pin: string }) {
         </p>
       )}
 
-      {preview && (
-        <img className="share-preview" src={preview} alt="The podium card" />
-      )}
-
       {link && (
         <div className="share-link">
-          <span className="share-link-label">Public link</span>
+          <span className="share-link-label">{t("share.publicLink")}</span>
           <a href={link} target="_blank" rel="noreferrer">
             {link.replace(/^https?:\/\//, "")}
           </a>
@@ -146,19 +161,30 @@ export function ShareResult({ pin }: { pin: string }) {
                 void copyText(link).then((ok) =>
                   setNote(
                     ok
-                      ? "Link copied."
+                      ? t("share.linkCopied")
                       : "Could not reach the clipboard — select the link above and copy it.",
                   ),
                 );
               }}
             >
-              Copy link
+              {t("share.copyLink")}
             </button>
             <button
               className="btn ghost sm"
-              onClick={() => void onStopSharing()}
+              onClick={async () => {
+                // Withdrawing breaks a link that may already be in a class
+                // group chat — worth one deliberate press, not a stray one.
+                const ok = await confirmDialog({
+                  emoji: "🔗",
+                  title: t("dialog.stopSharing.title"),
+                  body: t("dialog.stopSharing.body"),
+                  confirmLabel: t("dialog.stopSharing.confirm"),
+                  danger: true,
+                });
+                if (ok) await onStopSharing();
+              }}
             >
-              Stop sharing
+              {t("share.stopSharing")}
             </button>
           </div>
         </div>
