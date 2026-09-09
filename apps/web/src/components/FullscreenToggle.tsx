@@ -24,7 +24,7 @@ function supported(): boolean {
   const root = document.documentElement as FsElement;
   return Boolean(
     (d.fullscreenEnabled && root.requestFullscreen) ||
-      (d.webkitFullscreenEnabled && root.webkitRequestFullscreen),
+    (d.webkitFullscreenEnabled && root.webkitRequestFullscreen),
   );
 }
 
@@ -65,7 +65,8 @@ export function FullscreenToggle() {
       // Never steal the key from someone typing a quiz title or a nickname.
       const el = e.target as HTMLElement | null;
       const tag = el?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || el?.isContentEditable) return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || el?.isContentEditable)
+        return;
       e.preventDefault();
       void toggle();
     };

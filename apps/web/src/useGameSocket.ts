@@ -111,14 +111,14 @@ function reducer(s: GameSnapshot, a: Action): GameSnapshot {
         // already had so a mid-reveal reconnect never blanks the chart.
         reveal:
           m.state === "REVEAL"
-            ? (m.reveal
-                ? {
-                    type: "QUESTION_CLOSED" as const,
-                    questionId: m.reveal.questionId,
-                    correctIndex: m.reveal.correctIndex,
-                    tally: m.reveal.tally,
-                  }
-                : s.reveal)
+            ? m.reveal
+              ? {
+                  type: "QUESTION_CLOSED" as const,
+                  questionId: m.reveal.questionId,
+                  correctIndex: m.reveal.correctIndex,
+                  tally: m.reveal.tally,
+                }
+              : s.reveal
             : null,
         myResult:
           m.state === "LOBBY" || m.state === "QUESTION_ACTIVE"
