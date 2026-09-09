@@ -103,6 +103,33 @@ function questionView(
   };
 }
 
+/**
+ * Recompute the reveal for a question that has already closed.
+ *
+ * `QUESTION_CLOSED` is published once, so anything that connects afterwards has
+ * missed it; the answers are still in the live tables, so the chart is derived
+ * rather than remembered.
+ */
+async function buildReveal(
+  snap: Snapshot,
+  index: number,
+): Promise<{ questionId: string; correctIndex: number; tally: number[] } | null> {
+  const question = snap.questions[index];
+  if (!question) return null;
+  const answers = await store.getAnswers(snap.pin, index);
+  const tally = new Array<number>(question.choices.length).fill(0);
+  for (const answer of Object.values(answers)) {
+    if (answer.choiceIndex >= 0 && answer.choiceIndex < tally.length) {
+      tally[answer.choiceIndex] = (tally[answer.choiceIndex] ?? 0) + 1;
+    }
+  }
+  return {
+    questionId: question.id,
+    correctIndex: question.correctIndex,
+    tally,
+  };
+}
+
 export async function buildSnapshotMessage(
   pin: string,
   playerId: string | null,
@@ -111,9 +138,24 @@ export async function buildSnapshotMessage(
   if (!snap) return null;
 
   const leaderboard = await buildLeaderboard(pin, LEADERBOARD_SIZE);
+  /*
+   * The question travels with every state that still draws it, not just the one
+   * being answered. A host screen that reconnects during the reveal needs the
+   * prompt and the choice labels to put under the bars; without them it renders
+   * nothing at all, which is what a reloaded projector used to show.
+   */
+  const showsQuestion =
+    snap.state === "QUESTION_ACTIVE" ||
+    snap.state === "ANSWERS_LOCKED" ||
+    snap.state === "REVEAL";
   const question =
-    snap.state === "QUESTION_ACTIVE" && snap.current
-      ? questionView(snap, snap.current)
+    showsQuestion && snap.current ? questionView(snap, snap.current) : null;
+
+  // Only ever in REVEAL: correctIndex is public from QUESTION_CLOSED onwards,
+  // and must not reach a player's screen a moment before that.
+  const reveal =
+    snap.state === "REVEAL" && snap.current
+      ? await buildReveal(snap, snap.current.index)
       : null;
 
   let you: StateSnapshotMsg["you"] = null;
@@ -136,6 +178,7 @@ export async function buildSnapshotMessage(
     type: "STATE_SNAPSHOT",
     state: snap.state,
     pin,
+    reveal,
     // a session created before themes existed has no theme key
     theme: snap.theme ?? DEFAULT_THEME,
     you,

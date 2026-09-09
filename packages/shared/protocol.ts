@@ -188,6 +188,22 @@ export const StateSnapshot = z.object({
     })
     .nullable(),
   question: QuestionView.nullable(),
+  /**
+   * The reveal being shown, for a screen that arrived after `QUESTION_CLOSED`.
+   *
+   * The host's tally chart was drawn only from that event, so a projector that
+   * reconnected — or a teacher who reloaded the page — mid-reveal had nothing to
+   * draw and rendered an empty purple screen. Populated ONLY in the REVEAL
+   * state, which is after `correctIndex` has already been broadcast to the whole
+   * room: a snapshot during QUESTION_ACTIVE must never carry the answer.
+   */
+  reveal: z
+    .object({
+      questionId: z.string(),
+      correctIndex: z.number().int().nonnegative(),
+      tally: z.array(z.number().int().nonnegative()),
+    })
+    .nullable(),
   /** true if `you` has already answered the current question */
   answered: z.boolean(),
   leaderboard: z.array(LeaderboardRow),

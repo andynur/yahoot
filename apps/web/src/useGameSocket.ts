@@ -105,7 +105,21 @@ function reducer(s: GameSnapshot, a: Action): GameSnapshot {
             : null,
         leaderboard: m.leaderboard,
         playerCount: m.playerCount,
-        reveal: m.state === "REVEAL" ? s.reveal : null,
+        // A snapshot taken during the reveal carries the tally, because the
+        // QUESTION_CLOSED that would have delivered it was published before this
+        // socket existed. Prefer what the server just sent; fall back to what we
+        // already had so a mid-reveal reconnect never blanks the chart.
+        reveal:
+          m.state === "REVEAL"
+            ? (m.reveal
+                ? {
+                    type: "QUESTION_CLOSED" as const,
+                    questionId: m.reveal.questionId,
+                    correctIndex: m.reveal.correctIndex,
+                    tally: m.reveal.tally,
+                  }
+                : s.reveal)
+            : null,
         myResult:
           m.state === "LOBBY" || m.state === "QUESTION_ACTIVE"
             ? null

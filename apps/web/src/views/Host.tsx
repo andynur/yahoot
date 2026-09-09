@@ -225,6 +225,20 @@ function HostGame({
         {!game.connected && <span className="pill warn">reconnecting…</span>}
       </header>
 
+      {/* No snapshot yet — normally a few milliseconds, but if the game ended
+          while this page was loading there will never be one. Never leave the
+          projector on a blank screen with no way off it. */}
+      {game.state === null && (
+        <div className="grow stack center fit">
+          <p className="on-purple big dots">
+            {game.connected ? "Loading the game" : "Connecting"}
+          </p>
+          <button className="btn ghost lg" onClick={onExit}>
+            Back to dashboard
+          </button>
+        </div>
+      )}
+
       {game.state === "LOBBY" && (
         <div className="center grow stack fit">
           <div className="join-bar">
@@ -293,10 +307,20 @@ function HostGame({
         </div>
       )}
 
-      {game.state === "REVEAL" && game.reveal && q && (
+      {/* Between the timer running out and the scores landing. Brief in normal
+          play, but a reconnecting projector can arrive inside it — and with no
+          branch of its own it used to render an empty purple screen. */}
+      {game.state === "ANSWERS_LOCKED" && (
+        <div className="grow stack center fit">
+          <h2 className="huge on-purple">Time's up!</h2>
+          <p className="on-purple big dots">Scoring</p>
+        </div>
+      )}
+
+      {game.state === "REVEAL" && q && (
         <div className="grow stack fit">
           <p className="q-prompt">{q.prompt}</p>
-          <div className="tally">
+          {game.reveal && <div className="tally">
             {q.choices.map((choice, i) => {
               const count = game.reveal!.tally[i] ?? 0;
               const max = Math.max(1, ...game.reveal!.tally);
@@ -330,7 +354,9 @@ function HostGame({
                 </div>
               );
             })}
-          </div>
+          </div>}
+          {/* Always reachable, tally or not: the host must be able to move the
+              game on even if this screen arrived without the reveal data. */}
           <button
             className="btn green lg"
             onClick={() => game.send({ type: "HOST_NEXT", pin })}
