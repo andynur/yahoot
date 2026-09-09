@@ -1,3 +1,4 @@
+import { DialogHost } from "./components/Dialog";
 import { Footer } from "./components/Footer";
 import { usePath } from "./router";
 import { Home } from "./views/Home";
@@ -19,6 +20,9 @@ export function App() {
     <>
       <View />
       <Footer />
+      {/* One host for every dialog in the app — the question is requested from
+          anywhere and rendered here, so nothing needs a provider. */}
+      <DialogHost />
     </>
   );
 }

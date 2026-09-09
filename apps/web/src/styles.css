@@ -1958,3 +1958,99 @@ code {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
 }
 
+/* Modal dialog ----------------------------------------------------------- */
+
+/*
+ * The native <dialog> gives us the top layer, the focus trap and Escape; all
+ * that is left is to make it look like the rest of the game rather than like
+ * the browser.
+ */
+.dialog {
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: min(420px, calc(100vw - 32px));
+  width: 100%;
+  overflow: visible;
+  color: var(--ink);
+}
+.dialog::backdrop {
+  background: rgba(28, 8, 62, 0.62);
+  backdrop-filter: blur(3px);
+}
+.dialog[open] .dialog-card {
+  animation: pop 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.dialog-card {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 26px 24px 22px;
+  text-align: center;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+}
+.dialog-emoji {
+  font-size: 2.8rem;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.dialog-title {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.dialog-body {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+/* On a phone the buttons stack, and the confirm keeps the bottom — the thumb's
+   resting position — rather than jumping to the top. */
+@media (max-width: 380px) {
+  .dialog-actions {
+    flex-direction: column-reverse;
+  }
+  .dialog-actions .btn {
+    width: 100%;
+  }
+}
+
+.btn.danger {
+  --btn-bg: var(--red);
+  --btn-shadow: var(--red-d);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open] .dialog-card {
+    animation: none;
+  }
+}
+
+/*
+ * The language switch on the entry screens, where there is no menu bar.
+ *
+ * Last element, centred, and quiet: on these pages the one thing to do is type
+ * a PIN or a password, and a control in the top corner competes with it. Anyone
+ * who needs the other language will look for it — so it sits at the end, out of
+ * the way of the thing everyone else came here to do.
+ */
+.auth-lang {
+  align-self: center;
+  margin-top: 6px;
+  opacity: 0.75;
+  transition: opacity 0.15s ease;
+}
+.auth-lang:hover,
+.auth-lang:focus-within {
+  opacity: 1;
+}
