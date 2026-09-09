@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AVATARS, normalizePin, type Avatar } from "@shared/wire";
+import { AVATARS, normalizePin, PIN_LENGTH, type Avatar } from "@shared/wire";
 import { Confetti } from "../components/Confetti";
 import { Media } from "../components/Media";
 import { FloatingReactions, ReactionBar } from "../components/Reactions";
 import { Shape } from "../components/Shape";
 import { SoundToggle } from "../components/SoundToggle";
 import { Timer } from "../components/Timer";
-import { useCountUp } from "../hooks";
+import { useCountUp, useQuestionOpen, useSecondsUntil } from "../hooks";
+import { LanguageToggle } from "../components/LanguageToggle";
+import { useT } from "../i18n";
 import { sfx } from "../sound";
 import { useGameSocket } from "../useGameSocket";
 import { useGameSound } from "../useGameSound";
 import { useQuizTheme } from "../theme";
 
 export function Player() {
+  const t = useT();
   const urlPin = useMemo(
     () => new URLSearchParams(window.location.search).get("pin") ?? "",
     [],
@@ -44,7 +47,7 @@ export function Player() {
   if (!pin) {
     return (
       <div className="screen center">
-        <h1 className="brand">Join the game</h1>
+        <h1 className="brand">{t("play.join")}</h1>
         <form
           className="card stack"
           onSubmit={(e) => {
@@ -57,17 +60,23 @@ export function Player() {
             setPin(clean);
           }}
         >
-          <label className="label">Game PIN</label>
+          <label className="label">{t("play.pinLabel")}</label>
+          {/* Digits only, and never more than a PIN's worth. A phone keyboard
+              held one-handed produces stray letters and doubled taps; nothing a
+              student can type here that is not six digits could be right. */}
           <input
-            className="input big"
+            className="input big pin-input"
             inputMode="numeric"
+            pattern="[0-9]*"
             autoComplete="off"
-            placeholder="123 456"
+            maxLength={PIN_LENGTH}
+            placeholder="123456"
+            aria-label={t("play.pinAria", { n: PIN_LENGTH })}
             value={formPin}
-            onChange={(e) => setFormPin(e.target.value)}
+            onChange={(e) => setFormPin(normalizePin(e.target.value))}
           />
 
-          <label className="label">Pick your avatar</label>
+          <label className="label">{t("play.pickAvatar")}</label>
           <div className="avatar-grid">
             {AVATARS.map((a) => (
               <button
@@ -83,7 +92,7 @@ export function Player() {
             ))}
           </div>
 
-          <label className="label">Nickname (optional)</label>
+          <label className="label">{t("play.nickname")}</label>
           <input
             className="input"
             placeholder="Leave empty for a random name"
@@ -91,10 +100,20 @@ export function Player() {
             value={formNick}
             onChange={(e) => setFormNick(e.target.value)}
           />
-          <button className="btn dark block lg" type="submit">
-            Enter
+          {/* Disabled rather than silently doing nothing: the old form accepted
+              a short PIN and then sat on a socket that would never find a room. */}
+          <button
+            className="btn dark block lg"
+            type="submit"
+            disabled={formPin.length !== PIN_LENGTH}
+          >
+            {t("play.enter")}
           </button>
         </form>
+
+        <div className="auth-lang">
+          <LanguageToggle />
+        </div>
       </div>
     );
   }
@@ -103,9 +122,14 @@ export function Player() {
 }
 
 function PlayerGame({ game }: { game: ReturnType<typeof useGameSocket> }) {
+  const t = useT();
   useGameSound(game, "player");
   useQuizTheme(game.theme);
   const q = game.question;
+  // Answer buttons only exist once the server has opened the question; until
+  // then a thumb still travelling from the last screen has nothing to hit.
+  const open = useQuestionOpen(q?.startsAt);
+  const countdown = useSecondsUntil(q?.startsAt);
   const myRank = game.leaderboard.find(
     (r) => r.playerId === game.you?.playerId,
   );
@@ -127,17 +151,19 @@ function PlayerGame({ game }: { game: ReturnType<typeof useGameSocket> }) {
           {game.you ? `${game.you.avatar} ${game.you.nickname}` : "…"}
         </span>
         <span className="pill">
-          {(game.you?.score ?? 0).toLocaleString()} pts
+          {t("play.pts", { score: (game.you?.score ?? 0).toLocaleString() })}
         </span>
       </header>
 
-      {!game.connected && <p className="notice warn">Reconnecting…</p>}
+      {!game.connected && (
+        <p className="notice warn">{t("play.reconnecting")}</p>
+      )}
 
       {game.state === "LOBBY" && (
         <div className="center grow">
-          <h2 className="huge on-purple">You&apos;re in!</h2>
+          <h2 className="huge on-purple">{t("play.youreIn")}</h2>
           <p className="tagline">
-            See your name on the screen? Sit tight
+            {t("play.sitTight")}
             <span className="dots" />
           </p>
           <ReactionBar onReact={game.react} />
@@ -153,19 +179,30 @@ function PlayerGame({ game }: { game: ReturnType<typeof useGameSocket> }) {
             {q.kind === "true_false" && (
               <span className="kind-tag">True or False</span>
             )}
-            {game.questionShownAt && (
-              <Timer deadline={q.deadline} shownAt={game.questionShownAt} />
+            {open ? (
+              game.questionShownAt && (
+                <Timer deadline={q.deadline} shownAt={q.startsAt} />
+              )
+            ) : (
+              <span className="lead-in-count">{countdown}</span>
             )}
           </div>
 
           {game.answered ? (
             <div className="center grow">
-              <h2 className="huge on-purple">Locked in!</h2>
+              <h2 className="huge on-purple">{t("play.lockedIn")}</h2>
               <p className="tagline">
-                Waiting for everyone else
+                {t("play.waitingOthers")}
                 <span className="dots" />
               </p>
               <ReactionBar onReact={game.react} />
+            </div>
+          ) : !open ? (
+            /* The lead-in. The prompt is readable here, deliberately without a
+               single tappable thing on screen. */
+            <div className="center grow stack">
+              <p className="q-prompt sm">{q.prompt}</p>
+              <h2 className="huge on-purple">{t("host.getReady")}</h2>
             </div>
           ) : (
             <>

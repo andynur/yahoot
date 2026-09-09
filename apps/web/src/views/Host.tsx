@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import { useQuestionOpen, useSecondsUntil } from "../hooks";
+import { usePath } from "../router";
+import { confirmDialog } from "../components/Dialog";
+import { LanguageToggle } from "../components/LanguageToggle";
+import { useT } from "../i18n";
 import { api, getToken, setToken } from "../api";
 import { Confetti } from "../components/Confetti";
 import { FullscreenToggle } from "../components/FullscreenToggle";
@@ -30,12 +35,23 @@ const COLORS = ["red", "blue", "gold", "green", "star", "plum"];
 declare const YAHOOT_SAME_ORIGIN: boolean | undefined;
 
 export function Host() {
+  const t = useT();
   const [token, setTok] = useState<string | null>(getToken());
   const [game, setGame] = useState<{ pin: string; quizTitle: string } | null>(
     null,
   );
+  /*
+   * Only the root of the teacher's area resumes into a live game.
+   *
+   * The sub-routes (/host/new, /host/quiz/<id>, /host/reports…) are pages a
+   * teacher navigated to on purpose; dropping them into the projector view
+   * because a game happens to be running would make those URLs unreachable
+   * for the one person who needs them.
+   */
+  const atRoot = /^\/host\/?$/.test(usePath());
+
   // Until the server has been asked, we do not know whether a game is running.
-  const [restoring, setRestoring] = useState(Boolean(token));
+  const [restoring, setRestoring] = useState(Boolean(token) && atRoot);
 
   /*
    * Rejoin the game already in progress.
@@ -47,7 +63,7 @@ export function Host() {
    * trusting anything the tab remembered.
    */
   useEffect(() => {
-    if (!token) return;
+    if (!token || !atRoot) return;
     let cancelled = false;
     api
       .activeGame()
@@ -65,7 +81,7 @@ export function Host() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, atRoot]);
 
   if (!token) {
     return (
@@ -83,7 +99,7 @@ export function Host() {
   if (restoring) {
     return (
       <div className="screen center">
-        <p className="on-purple big dots">Resuming</p>
+        <p className="on-purple big dots">{t("host.resuming")}</p>
       </div>
     );
   }
@@ -111,6 +127,7 @@ export function Host() {
 }
 
 function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
+  const t = useT();
   const { registrationEnabled } = useServerConfig();
   const [mode, setMode] = useState<"login" | "register">("login");
   // The seeded demo login saves typing under `bun dev`. A production build must
@@ -129,7 +146,7 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
 
   return (
     <div className="screen center">
-      <h1 className="brand">Teacher sign in</h1>
+      <h1 className="brand">{t("auth.title")}</h1>
       <form
         className="card stack"
         onSubmit={async (e) => {
@@ -149,14 +166,14 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
           }
         }}
       >
-        <label className="label">Email</label>
+        <label className="label">{t("auth.email")}</label>
         <input
           className="input"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <label className="label">Password</label>
+        <label className="label">{t("auth.password")}</label>
         <input
           className="input"
           type="password"
@@ -165,7 +182,7 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
         />
         {error && <p className="notice warn">{error}</p>}
         <button className="btn dark block lg" type="submit" disabled={busy}>
-          {mode === "login" ? "Sign in" : "Create account"}
+          {mode === "login" ? t("auth.signIn") : t("auth.createAccount")}
         </button>
         {/* The server refuses /api/auth/register outright when sign-up is
             closed; dropping the toggle keeps the form from offering a path
@@ -176,9 +193,7 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
             className="btn ghost on-paper block"
             onClick={() => setMode(mode === "login" ? "register" : "login")}
           >
-            {mode === "login"
-              ? "Need an account? Register"
-              : "Have an account? Sign in"}
+            {mode === "login" ? t("auth.needAccount") : t("auth.haveAccount")}
           </button>
         )}
       </form>
@@ -187,6 +202,10 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
           Demo login works after <code>bun run db:seed</code>
         </p>
       )}
+
+      <div className="auth-lang">
+        <LanguageToggle />
+      </div>
     </div>
   );
 }
@@ -202,19 +221,31 @@ function HostGame({
   token: string;
   onExit: () => void;
 }) {
+  const t = useT();
   const game = useGameSocket({ pin, role: "host", token });
   useGameSound(game, "host");
   useQuizTheme(game.theme);
   const q = game.question;
+  // The choices stay hidden until the server opens the question — see LEAD_IN_MS
+  // in the engine. The class reads the prompt in that gap.
+  const open = useQuestionOpen(q?.startsAt);
+  const countdown = useSecondsUntil(q?.startsAt);
   const joinHost = `${window.location.host}/play`;
   const isLast = q ? q.index + 1 >= q.total : false;
   const tf = q?.kind === "true_false";
+
+  // While a question is on screen the credit bar is hidden and its height goes
+  // to the answers — see `.screen.stage.playing` in styles.css.
+  const playing =
+    game.state === "QUESTION_ACTIVE" ||
+    game.state === "ANSWERS_LOCKED" ||
+    game.state === "REVEAL";
 
   // `stage` locks the host screen to the viewport height: a projector can hand
   // us any resolution it likes, and nothing the class needs to read may fall
   // below the fold, because nobody can scroll a projected page.
   return (
-    <div className="screen stage">
+    <div className={`screen stage${playing ? " playing" : ""}`}>
       <FloatingReactions items={game.reactions} />
       {game.state === "ENDED" && <Confetti />}
       <FullscreenToggle />
@@ -222,7 +253,9 @@ function HostGame({
 
       <header className="row between">
         <strong className="on-purple">{quizTitle}</strong>
-        {!game.connected && <span className="pill warn">reconnecting…</span>}
+        {!game.connected && (
+          <span className="pill warn">{t("host.reconnecting")}</span>
+        )}
       </header>
 
       {/* No snapshot yet — normally a few milliseconds, but if the game ended
@@ -231,10 +264,10 @@ function HostGame({
       {game.state === null && (
         <div className="grow stack center fit">
           <p className="on-purple big dots">
-            {game.connected ? "Loading the game" : "Connecting"}
+            {game.connected ? t("host.loadingGame") : t("host.connecting")}
           </p>
           <button className="btn ghost lg" onClick={onExit}>
-            Back to dashboard
+            {t("host.backToDashboard")}
           </button>
         </div>
       )}
@@ -242,13 +275,15 @@ function HostGame({
       {game.state === "LOBBY" && (
         <div className="center grow stack fit">
           <div className="join-bar">
-            Join at <strong>{joinHost}</strong>
+            {t("host.joinAt")} <strong>{joinHost}</strong>
           </div>
           <div className="pin-box">
-            <div className="k-label">Game PIN</div>
+            <div className="k-label">{t("host.gamePin")}</div>
             <div className="k-pin">{formatPin(pin)}</div>
           </div>
-          <span className="pill">👥 {game.playerCount} players</span>
+          <span className="pill">
+            {t("host.playerCount", { count: game.playerCount })}
+          </span>
           <div className="chips">
             {game.players.map((p) => (
               <span key={p.playerId} className="name-chip">
@@ -263,18 +298,26 @@ function HostGame({
               disabled={game.playerCount === 0}
               onClick={() => game.send({ type: "HOST_START_QUESTION", pin })}
             >
-              Start
+              {t("host.start")}
             </button>
             {/* The only way out of a lobby: the machine ends a game by playing
                 it, and the host page now resumes into this one on every load. */}
             <button
               className="btn ghost lg"
               onClick={async () => {
+                const ok = await confirmDialog({
+                  emoji: "🚪",
+                  title: t("dialog.closeGame.title"),
+                  body: t("dialog.closeGame.body"),
+                  confirmLabel: t("dialog.closeGame.confirm"),
+                  danger: true,
+                });
+                if (!ok) return;
                 await api.closeGame(pin).catch(() => {});
                 onExit();
               }}
             >
-              Close game
+              {t("host.closeGame")}
             </button>
           </div>
         </div>
@@ -286,24 +329,36 @@ function HostGame({
             <span className="q-counter">
               {q.index + 1} / {q.total}
             </span>
-            {tf && <span className="kind-tag">True or False</span>}
-            {game.questionShownAt && (
-              <Timer deadline={q.deadline} shownAt={game.questionShownAt} />
+            {tf && <span className="kind-tag">{t("host.trueFalse")}</span>}
+            {open ? (
+              game.questionShownAt && (
+                <Timer deadline={q.deadline} shownAt={q.startsAt} />
+              )
+            ) : (
+              <span className="lead-in-count">{countdown}</span>
             )}
           </div>
           <p className="q-prompt">{q.prompt}</p>
           <Media media={q.media} />
-          <span className="answer-count">{game.answerCount} answered</span>
-          <div className={`answers${tf ? " tf" : ""}`}>
-            {q.choices.map((choice, i) => (
-              <div key={i} className={`answer a${i}`}>
-                <span className="shape">
-                  <Shape index={i} />
-                </span>
-                {choice}
+          {open ? (
+            <>
+              <span className="answer-count">
+                {t("host.answered", { count: game.answerCount })}
+              </span>
+              <div className={`answers${tf ? " tf" : ""}`}>
+                {q.choices.map((choice, i) => (
+                  <div key={i} className={`answer a${i}`}>
+                    <span className="shape">
+                      <Shape index={i} />
+                    </span>
+                    {choice}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          ) : (
+            <span className="answer-count lead-in">{t("host.getReady")}</span>
+          )}
         </div>
       )}
 
@@ -312,63 +367,65 @@ function HostGame({
           branch of its own it used to render an empty purple screen. */}
       {game.state === "ANSWERS_LOCKED" && (
         <div className="grow stack center fit">
-          <h2 className="huge on-purple">Time's up!</h2>
-          <p className="on-purple big dots">Scoring</p>
+          <h2 className="huge on-purple">{t("host.timesUp")}</h2>
+          <p className="on-purple big dots">{t("host.scoring")}</p>
         </div>
       )}
 
       {game.state === "REVEAL" && q && (
         <div className="grow stack fit">
           <p className="q-prompt">{q.prompt}</p>
-          {game.reveal && <div className="tally">
-            {q.choices.map((choice, i) => {
-              const count = game.reveal!.tally[i] ?? 0;
-              const max = Math.max(1, ...game.reveal!.tally);
-              const correct = i === game.reveal!.correctIndex;
-              return (
-                <div
-                  key={i}
-                  className={`tally-col${correct ? " correct" : ""}`}
-                >
-                  <div className="cap">
-                    {count}
-                    {correct ? " ✓" : ""}
-                  </div>
+          {game.reveal && (
+            <div className="tally">
+              {q.choices.map((choice, i) => {
+                const count = game.reveal!.tally[i] ?? 0;
+                const max = Math.max(1, ...game.reveal!.tally);
+                const correct = i === game.reveal!.correctIndex;
+                return (
                   <div
-                    className="tally-bar"
-                    style={{
-                      // Percent, not px: the column is as tall as the space the
-                      // stage has left, so the chart fits any projector.
-                      height: `${8 + (count / max) * 84}%`,
-                      background: `var(--${COLORS[i]})`,
-                    }}
-                  />
-                  <div
-                    className={`shape-badge a${i}`}
-                    style={{ background: `var(--${COLORS[i]})` }}
-                    title={SHAPE_NAMES[i]}
+                    key={i}
+                    className={`tally-col${correct ? " correct" : ""}`}
                   >
-                    <Shape index={i} size={20} />
+                    <div className="cap">
+                      {count}
+                      {correct ? " ✓" : ""}
+                    </div>
+                    <div
+                      className="tally-bar"
+                      style={{
+                        // Percent, not px: the column is as tall as the space the
+                        // stage has left, so the chart fits any projector.
+                        height: `${8 + (count / max) * 84}%`,
+                        background: `var(--${COLORS[i]})`,
+                      }}
+                    />
+                    <div
+                      className={`shape-badge a${i}`}
+                      style={{ background: `var(--${COLORS[i]})` }}
+                      title={SHAPE_NAMES[i]}
+                    >
+                      <Shape index={i} size={20} />
+                    </div>
+                    <div className="tally-label">{choice}</div>
                   </div>
-                  <div className="tally-label">{choice}</div>
-                </div>
-              );
-            })}
-          </div>}
+                );
+              })}
+            </div>
+          )}
           {/* Always reachable, tally or not: the host must be able to move the
               game on even if this screen arrived without the reveal data. */}
           <button
             className="btn green lg"
             onClick={() => game.send({ type: "HOST_NEXT", pin })}
           >
-            Scoreboard →
+            {t("host.toScoreboard")}
           </button>
         </div>
       )}
 
       {game.state === "LEADERBOARD" && (
         <div className="grow stack center fit">
-          <h2 className="huge on-purple">Scoreboard</h2>
+          <h2 className="huge on-purple">{t("host.scoreboard")}</h2>
           <Leaderboard rows={game.leaderboard} limit={5} />
           <div className="row wrap" style={{ justifyContent: "center" }}>
             {!isLast && (
@@ -376,14 +433,14 @@ function HostGame({
                 className="btn green lg"
                 onClick={() => game.send({ type: "HOST_START_QUESTION", pin })}
               >
-                Next question →
+                {t("host.nextQuestion")}
               </button>
             )}
             <button
               className="btn ghost lg"
               onClick={() => game.send({ type: "HOST_NEXT", pin })}
             >
-              {isLast ? "Finish game" : "End now"}
+              {isLast ? t("host.finishGame") : t("host.endNow")}
             </button>
           </div>
         </div>
@@ -391,12 +448,12 @@ function HostGame({
 
       {game.state === "ENDED" && (
         <div className="grow stack center fit">
-          <h2 className="huge on-purple pop-in">🎉 Podium</h2>
+          <h2 className="huge on-purple pop-in">{t("host.podium")}</h2>
           <Podium rows={game.leaderboard} />
-          <p className="on-purple">Results saved.</p>
+          <p className="on-purple">{t("host.resultsSaved")}</p>
           <ShareResult pin={pin} />
           <button className="btn ghost lg" onClick={onExit}>
-            Back to dashboard
+            {t("host.backToDashboard")}
           </button>
         </div>
       )}

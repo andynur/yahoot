@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { normalizePin } from "@shared/wire";
+import { normalizePin, PIN_LENGTH } from "@shared/wire";
+import { LanguageToggle } from "../components/LanguageToggle";
+import { useT } from "../i18n";
 import { navigate } from "../router";
 import { useServerConfig } from "../useServerConfig";
 
 export function Home() {
+  const t = useT();
   const [pin, setPin] = useState("");
   const { registrationEnabled } = useServerConfig();
 
@@ -12,7 +15,7 @@ export function Home() {
       <h1 className="brand">
         <span className="k">Y</span>ahoot
       </h1>
-      <p className="tagline">Host on the big screen · play on your device</p>
+      <p className="tagline">{t("home.tagline2")}</p>
 
       <form
         className="card stack"
@@ -23,19 +26,21 @@ export function Home() {
         }}
       >
         <label className="label" htmlFor="pin">
-          Game PIN
+          {t("play.pinLabel")}
         </label>
         <input
           id="pin"
-          className="input big"
+          className="input big pin-input"
           inputMode="numeric"
+          pattern="[0-9]*"
           autoComplete="off"
-          placeholder="123 456"
+          maxLength={PIN_LENGTH}
+          placeholder="123456"
           value={pin}
-          onChange={(e) => setPin(e.target.value)}
+          onChange={(e) => setPin(normalizePin(e.target.value))}
         />
         <button className="btn dark block lg" type="submit">
-          Enter
+          {t("play.enter")}
         </button>
       </form>
 
@@ -47,9 +52,13 @@ export function Home() {
       */}
       {registrationEnabled && (
         <button className="link" onClick={() => navigate("/host")}>
-          I&apos;m the teacher — host a game
+          {t("home.host")}
         </button>
       )}
+
+      <div className="auth-lang">
+        <LanguageToggle />
+      </div>
     </div>
   );
 }
