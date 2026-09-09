@@ -1915,3 +1915,46 @@ code {
   letter-spacing: 0.35em;
 }
 
+/* Language switch -------------------------------------------------------- */
+
+.lang-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.72);
+  background: transparent;
+  border-radius: 999px;
+  padding: 4px 9px;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.lang-btn:hover {
+  color: #fff;
+}
+/* The chosen one is a solid chip; the other is just there to be clicked. */
+.lang-btn.on {
+  background: #fff;
+  color: var(--purple);
+}
+.lang-btn .flag {
+  width: 18px;
+  height: 13px;
+  border-radius: 2px;
+  display: block;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
