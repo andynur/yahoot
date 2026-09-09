@@ -129,7 +129,7 @@ const login = route(async (req, server) => {
 const listQuizzes = route(async (req) => {
   const teacherId = await requireTeacher(req);
   const rows = all<any>(
-    `select q.id, q.title, q.created_at, q.theme,
+    `select q.id, q.title, q.created_at, q.updated_at, q.theme,
             q.default_time_limit_seconds, q.default_max_points,
             count(qs.id) as question_count
      from quizzes q
@@ -144,6 +144,9 @@ const listQuizzes = route(async (req) => {
       id: q.id,
       title: q.title,
       created_at: q.created_at,
+      // Already on the table; the dashboard sorts and labels rows by it, so a
+      // quiz edited this morning does not look like the one written in March.
+      updated_at: q.updated_at,
       question_count: q.question_count,
       theme: fromJson(q.theme, DEFAULT_THEME),
       defaultTimeLimitSeconds: q.default_time_limit_seconds,
@@ -324,7 +327,10 @@ const activeGame = route(async (req) => {
   const live = liveSessionOf(teacherId);
   if (!live) return json({ game: null });
 
-  const quiz = get<any>("select id, title, theme from quizzes where id = ?", live.quizId);
+  const quiz = get<any>(
+    "select id, title, theme from quizzes where id = ?",
+    live.quizId,
+  );
   return json({
     game: {
       pin: live.pin,
@@ -568,10 +574,48 @@ const getPublicResults = route<"/api/public/results/:token">(async (req) => {
 // --- reports ---------------------------------------------------------------
 
 /** Past sessions this teacher hosted, newest first. */
+/**
+ * The teacher's running totals, for the dashboard.
+ *
+ * Aggregated in SQL rather than counted from `/api/sessions`, which stops at
+ * the hundred most recent games — a teacher two terms in would quietly be shown
+ * a total that had stopped moving. All four are indexed counts over one
+ * teacher's rows, so this stays a millisecond as the table grows.
+ */
+const getStats = route(async (req) => {
+  const teacherId = await requireTeacher(req);
+
+  const row = get<any>(
+    `select
+       (select count(*) from quizzes where teacher_id = ?1)                as quizzes,
+       (select count(*) from game_sessions
+         where host_teacher_id = ?1 and status = 'ended')                  as games_played,
+       (select count(*) from game_results gr
+          join game_sessions gs on gs.id = gr.session_id
+         where gs.host_teacher_id = ?1)                                    as player_entries,
+       (select max(n) from (
+          select count(*) as n from game_results gr
+            join game_sessions gs on gs.id = gr.session_id
+           where gs.host_teacher_id = ?1
+           group by gr.session_id))                                        as biggest_class,
+       (select max(gs.ended_at) from game_sessions gs
+         where gs.host_teacher_id = ?1 and gs.status = 'ended')            as last_played`,
+    teacherId,
+  );
+
+  return json({
+    quizzes: row?.quizzes ?? 0,
+    gamesPlayed: row?.games_played ?? 0,
+    playerEntries: row?.player_entries ?? 0,
+    biggestClass: row?.biggest_class ?? 0,
+    lastPlayed: row?.last_played ?? null,
+  });
+});
+
 const listSessions = route(async (req) => {
   const teacherId = await requireTeacher(req);
   const rows = all<any>(
-    `select gs.id, gs.pin, gs.status, gs.created_at, gs.ended_at,
+    `select gs.id, gs.pin, gs.status, gs.created_at, gs.ended_at, gs.share_token,
             q.title as quiz_title,
             count(gr.id) as player_count,
             coalesce(max(gr.final_score), 0) as top_score
@@ -594,6 +638,10 @@ const listSessions = route(async (req) => {
       endedAt: r.ended_at,
       playerCount: r.player_count,
       topScore: r.top_score,
+      // Teacher-scoped, so the token is safe here — it is the key to a page
+      // this teacher published themselves, and lets the reports list link
+      // straight back to the podium.
+      shareToken: r.share_token ?? null,
     })),
   });
 });
@@ -617,7 +665,7 @@ const getSessionReport = route<"/api/sessions/:id/report">(async (req) => {
 
   const session = get<any>(
     `select gs.id, gs.pin, gs.status, gs.created_at, gs.ended_at, gs.quiz_id,
-            q.title as quiz_title
+            gs.share_token, q.title as quiz_title
      from game_sessions gs
      join quizzes q on q.id = gs.quiz_id
      where gs.id = ? and gs.host_teacher_id = ?`,
@@ -687,6 +735,9 @@ const getSessionReport = route<"/api/sessions/:id/report">(async (req) => {
       quizTitle: session.quiz_title,
       createdAt: session.created_at,
       endedAt: session.ended_at,
+      // Lets the report page show, and change, whether this podium is published
+      // — the host may never have reached the podium screen to share it from.
+      shareToken: session.share_token ?? null,
     },
     results: results.map((r: any) => ({
       playerId: r.player_id,
@@ -762,6 +813,7 @@ export function makeRoutes() {
     "/api/games/:pin/results": { GET: getResults },
     "/api/games/:pin/share": { POST: createShareLink, DELETE: revokeShareLink },
     "/api/public/results/:token": { GET: getPublicResults },
+    "/api/stats": { GET: getStats },
     "/api/sessions": { GET: listSessions },
     "/api/sessions/:id/report": { GET: getSessionReport },
     ...uploadRoutes,

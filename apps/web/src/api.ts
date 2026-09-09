@@ -31,6 +31,7 @@ export interface QuizSummary {
   title: string;
   question_count: number;
   created_at: string;
+  updated_at: string;
   theme: QuizTheme;
   defaultTimeLimitSeconds: number;
   defaultMaxPoints: number;
@@ -104,6 +105,17 @@ export interface SessionSummary {
   endedAt: string | null;
   playerCount: number;
   topScore: number;
+  /** The published podium's token, or null if this game was never shared. */
+  shareToken: string | null;
+}
+
+export interface TeacherStats {
+  quizzes: number;
+  gamesPlayed: number;
+  /** One row per player per game — the same student counts once each lesson. */
+  playerEntries: number;
+  biggestClass: number;
+  lastPlayed: string | null;
 }
 
 export interface SessionReport {
@@ -114,6 +126,7 @@ export interface SessionReport {
     quizTitle: string;
     createdAt: string;
     endedAt: string | null;
+    shareToken: string | null;
   };
   results: Array<{
     playerId: string;
@@ -185,6 +198,9 @@ export const api = {
     request<{ ok: true }>(`/api/quizzes/${id}`, { method: "DELETE" }),
 
   listSessions: () => request<{ sessions: SessionSummary[] }>("/api/sessions"),
+
+  /** Running totals for the dashboard header. */
+  stats: () => request<TeacherStats>("/api/stats"),
   getSessionReport: (id: string) =>
     request<SessionReport>(`/api/sessions/${id}/report`),
 
@@ -215,8 +231,7 @@ export const api = {
    * The host page asks on load so a browser refresh returns to the live PIN
    * instead of the dashboard — the class is looking at that number on the wall.
    */
-  activeGame: () =>
-    request<{ game: CreatedGame | null }>("/api/games/active"),
+  activeGame: () => request<{ game: CreatedGame | null }>("/api/games/active"),
 
   /** End a game from the lobby — the state machine has no other way out. */
   closeGame: (pin: string) =>
