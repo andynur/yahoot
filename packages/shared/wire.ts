@@ -14,12 +14,18 @@
  */
 import type { ServerToClient } from "./protocol";
 
+/** Every game PIN is exactly this many digits — see server/pin.ts. */
+export const PIN_LENGTH = 6;
+
 /**
  * PINs are displayed grouped ("142 001"), and students type or paste them that
- * way. Strip everything that isn't a digit so the room is still found.
+ * way. Strip everything that isn't a digit so the room is still found, and cut
+ * it at the length a PIN actually is: a phone keyboard on a bus makes a mess of
+ * a number read off a projector, and the extra characters could only ever be a
+ * mistake.
  */
 export function normalizePin(raw: string): string {
-  return raw.replace(/\D/g, "");
+  return raw.replace(/\D/g, "").slice(0, PIN_LENGTH);
 }
 
 /** Animal avatars a player can pick on the join screen. */

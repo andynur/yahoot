@@ -10,6 +10,7 @@ import { z } from "zod";
 import {
   AVATARS,
   normalizePin,
+  PIN_LENGTH,
   REACTIONS,
   THEME_PRESETS,
   type QuizTheme as QuizThemeShape,
@@ -22,6 +23,7 @@ export {
   DEFAULT_THEME,
   isYouTubeUrl,
   normalizePin,
+  PIN_LENGTH,
   REACTIONS,
   THEME_PRESETS,
   readServerMessage,
