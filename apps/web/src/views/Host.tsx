@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, getToken, setToken } from "../api";
 import { Confetti } from "../components/Confetti";
+import { FullscreenToggle } from "../components/FullscreenToggle";
 import { Leaderboard } from "../components/Leaderboard";
 import { Media } from "../components/Media";
 import { Podium } from "../components/Podium";
@@ -167,10 +168,14 @@ function HostGame({
   const isLast = q ? q.index + 1 >= q.total : false;
   const tf = q?.kind === "true_false";
 
+  // `stage` locks the host screen to the viewport height: a projector can hand
+  // us any resolution it likes, and nothing the class needs to read may fall
+  // below the fold, because nobody can scroll a projected page.
   return (
-    <div className="screen">
+    <div className="screen stage">
       <FloatingReactions items={game.reactions} />
       {game.state === "ENDED" && <Confetti />}
+      <FullscreenToggle />
       <SoundToggle />
 
       <header className="row between">
@@ -179,7 +184,7 @@ function HostGame({
       </header>
 
       {game.state === "LOBBY" && (
-        <div className="center grow stack">
+        <div className="center grow stack fit">
           <div className="join-bar">
             Join at <strong>{joinHost}</strong>
           </div>
@@ -207,7 +212,7 @@ function HostGame({
       )}
 
       {game.state === "QUESTION_ACTIVE" && q && (
-        <div className="grow stack">
+        <div className="grow stack fit">
           <div className="q-header">
             <span className="q-counter">
               {q.index + 1} / {q.total}
@@ -234,7 +239,7 @@ function HostGame({
       )}
 
       {game.state === "REVEAL" && game.reveal && q && (
-        <div className="grow stack">
+        <div className="grow stack fit">
           <p className="q-prompt">{q.prompt}</p>
           <div className="tally">
             {q.choices.map((choice, i) => {
@@ -253,7 +258,9 @@ function HostGame({
                   <div
                     className="tally-bar"
                     style={{
-                      height: `${20 + (count / max) * 170}px`,
+                      // Percent, not px: the column is as tall as the space the
+                      // stage has left, so the chart fits any projector.
+                      height: `${8 + (count / max) * 84}%`,
                       background: `var(--${COLORS[i]})`,
                     }}
                   />
@@ -279,7 +286,7 @@ function HostGame({
       )}
 
       {game.state === "LEADERBOARD" && (
-        <div className="grow stack center">
+        <div className="grow stack center fit">
           <h2 className="huge on-purple">Scoreboard</h2>
           <Leaderboard rows={game.leaderboard} limit={5} />
           <div className="row wrap" style={{ justifyContent: "center" }}>
@@ -302,7 +309,7 @@ function HostGame({
       )}
 
       {game.state === "ENDED" && (
-        <div className="grow stack center">
+        <div className="grow stack center fit">
           <h2 className="huge on-purple pop-in">🎉 Podium</h2>
           <Podium rows={game.leaderboard} />
           <p className="on-purple">Results saved.</p>

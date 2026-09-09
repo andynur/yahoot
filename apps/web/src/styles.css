@@ -1580,3 +1580,252 @@ code {
 .public-results .panel {
   width: 100%;
 }
+
+/* Presentation stage (host screens) --------------------------------------- */
+/*
+ * A projector chooses its own resolution and nobody in the room can scroll a
+ * projected page, so every host screen has to fit the viewport exactly — the
+ * answer buttons of a question with a picture used to land below the fold on
+ * anything shorter than the laptop it was authored on.
+ *
+ * The stage is therefore a fixed-height flex column: the header, prompt and
+ * answers keep their natural size, the media band absorbs whatever height is
+ * left, and the type is clamped against vh as well as vw so a 1024x768 beamer
+ * gets the same layout as a 1080p one, only smaller.
+ */
+.screen.stage {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  /* Wider than the default screen: on a 16:9 projector the picture is capped by
+     height, and the extra width is what makes it bigger. */
+  max-width: 1200px;
+  overflow: hidden;
+  gap: clamp(8px, 1.6vh, 18px);
+  padding: clamp(10px, 2vh, 28px);
+  /* Never less than the fixed footer's own height plus an answer's drop shadow,
+     or the bottom row of buttons sits under the credit bar. */
+  padding-bottom: clamp(44px, 5.4vh, 58px);
+}
+.screen.stage > header {
+  flex: none;
+}
+
+/** The single band per state that takes the leftover height. */
+.stage .fit {
+  flex: 1;
+  min-height: 0;
+  gap: clamp(8px, 1.4vh, 14px);
+}
+
+/* Question ---------------------------------------------------------------- */
+
+.stage .q-header,
+.stage .q-prompt,
+.stage .answer-count,
+.stage .answers,
+.stage .fit > .btn,
+.stage .fit > .row {
+  flex: none;
+}
+.stage .q-prompt {
+  font-size: clamp(1.05rem, min(3.2vw, 4.4vh), 2.2rem);
+  padding: clamp(12px, 2.4vh, 34px) clamp(16px, 3vw, 40px);
+}
+.stage .answer-count {
+  font-size: clamp(0.9rem, 2vh, 1.1rem);
+  padding: clamp(5px, 1vh, 8px) 16px;
+}
+
+/*
+ * The picture is the elastic part of the layout: it grows into spare height and
+ * shrinks out of the way when there is none, instead of pushing the answers off
+ * the bottom of the screen. `max-height: 100%` resolves against the height flex
+ * hands the figure, so the image is only ever letterboxed, never cropped.
+ */
+.stage .q-media {
+  /* flex-basis 0, not auto: it makes the band's height come from the flex pass
+     rather than from the image, which is what lets `max-height: 100%` below
+     resolve at all. */
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: center;
+}
+.stage .q-media img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+}
+.stage .q-media.is-video {
+  max-width: 100%;
+}
+.stage .q-media.is-video iframe {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.stage .answers {
+  gap: clamp(8px, 1.2vh, 12px);
+}
+.stage .answer {
+  min-height: 0;
+  gap: clamp(8px, 1.4vw, 14px);
+  padding: clamp(10px, 1.9vh, 26px) clamp(12px, 2vw, 26px);
+  font-size: clamp(0.95rem, min(2.2vw, 2.7vh), 1.35rem);
+}
+
+/* Reveal ------------------------------------------------------------------ */
+
+/*
+ * Bar heights arrive as a percentage of the column (see Host.tsx), so the chart
+ * is as tall as the space the stage has left rather than a fixed 190px.
+ */
+.stage .tally {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+  margin-top: 0;
+  padding-top: clamp(6px, 1.4vh, 20px);
+}
+.stage .tally-col {
+  justify-content: flex-end;
+  gap: clamp(4px, 0.8vh, 8px);
+}
+.stage .tally-bar {
+  flex: 0 1 auto;
+}
+.stage .tally-col .cap {
+  font-size: clamp(0.9rem, 2.2vh, 1.2rem);
+}
+
+/* Scoreboard & podium ----------------------------------------------------- */
+
+.stage .huge {
+  flex: none;
+  font-size: clamp(1.5rem, min(5.4vw, 6vh), 3.2rem);
+}
+.stage .leaderboard {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  gap: clamp(5px, 1vh, 8px);
+}
+.stage .leaderboard li {
+  padding: clamp(6px, 1.3vh, 12px) 16px;
+  font-size: clamp(0.9rem, 2.1vh, 1.05rem);
+}
+
+.stage .podium-wrap {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  gap: clamp(10px, 1.8vh, 20px);
+}
+.stage .podium-step.place-1 .podium-block {
+  height: clamp(54px, 14vh, 170px);
+}
+.stage .podium-step.place-2 .podium-block {
+  height: clamp(42px, 10.5vh, 128px);
+}
+.stage .podium-step.place-3 .podium-block {
+  height: clamp(32px, 8vh, 96px);
+}
+.stage .podium-block {
+  font-size: clamp(1.2rem, 3.2vh, 2.4rem);
+}
+.stage .podium-avatar {
+  font-size: clamp(1.2rem, 3vh, 2.2rem);
+}
+.stage .podium-name {
+  font-size: clamp(0.8rem, 1.9vh, 1.05rem);
+}
+.stage .podium-score {
+  font-size: clamp(0.8rem, 1.9vh, 1rem);
+}
+.stage .runners {
+  gap: clamp(4px, 0.7vh, 6px);
+}
+.stage .runners li {
+  padding: clamp(4px, 0.8vh, 10px) 14px;
+  font-size: clamp(0.8rem, 1.9vh, 1rem);
+}
+.stage .share-result,
+.stage .fit > p {
+  flex: none;
+}
+.stage .fit > p {
+  margin: 0;
+  font-size: clamp(0.8rem, 1.9vh, 1rem);
+}
+
+/* Lobby ------------------------------------------------------------------- */
+
+/* A full class of names is the one list that genuinely can outgrow the stage. */
+.stage .chips {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: flex-start;
+  margin: 0;
+}
+.stage .join-bar,
+.stage .pin-box,
+.stage .pill {
+  flex: none;
+}
+.stage .pin-box {
+  padding: clamp(6px, 1.2vh, 10px) 34px clamp(8px, 2vh, 18px);
+}
+.stage .pin-box .k-pin {
+  font-size: clamp(2.2rem, min(12vw, 13vh), 6rem);
+}
+.stage .btn.lg {
+  font-size: clamp(1rem, 2.4vh, 1.15rem);
+  padding: clamp(10px, 2vh, 16px) 28px;
+}
+
+/* Fullscreen ------------------------------------------------------------- */
+
+/*
+ * Real fullscreen, not just a fitted page: on a projector the tab strip and the
+ * bookmarks bar are the difference between a quiz and a browser window with a
+ * quiz in it. Sits directly above the sound button in the same corner.
+ */
+.fs-toggle {
+  position: fixed;
+  right: 14px;
+  bottom: 98px;
+  z-index: 40;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(4px);
+  transition:
+    transform 0.08s ease,
+    background 0.15s ease;
+}
+.fs-toggle:hover {
+  background: rgba(0, 0, 0, 0.45);
+}
+.fs-toggle:active {
+  transform: scale(0.88);
+}
+.fs-toggle svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

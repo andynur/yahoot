@@ -155,18 +155,19 @@ async function injectHead(): Promise<void> {
  */
 const STATIC_DIRS: Array<{ from: string; to: string }> = [
   { from: "./src/fonts/", to: "fonts/" },
+  { from: "./src/audio/", to: "audio/" },
   { from: "./src/static/", to: "" },
 ];
 
 /**
  * Assets that ship but that a student never downloads while joining a game:
  * the social card is fetched by scrapers, the touch icon only when someone adds
- * the game to a home screen, and favicon.ico only by clients that ignore the
- * <link> tags (crawlers, chat-app link unfurlers). Counting them in the
- * first-load figure would overstate it by ~40 KB, so they are reported
- * separately.
+ * the game to a home screen, favicon.ico only by clients that ignore the <link>
+ * tags (crawlers, chat-app link unfurlers), and the music bed only by the host,
+ * lazily, when the first question opens. Counting them in the first-load figure
+ * would overstate it by ~0.5 MB, so they are reported separately.
  */
-const NOT_FIRST_LOAD = /^(og-image|apple-touch-icon)\.|^favicon\.ico$/;
+const NOT_FIRST_LOAD = /^(og-image|apple-touch-icon)\.|^favicon\.ico$|\.mp3$/;
 
 interface StaticBytes {
   firstLoad: number;
@@ -224,5 +225,5 @@ console.log(
   `\nbuilt ${result.outputs.length} files → apps/web/dist\n` +
     `  raw            ${(raw / 1024).toFixed(1)} KB\n` +
     `  first load     ${(wire / 1024).toFixed(1)} KB (brotli) — what a student actually downloads\n` +
-    `  also shipped   ${(staticBytes.onDemand / 1024).toFixed(1)} KB (social card, touch icon)`,
+    `  also shipped   ${(staticBytes.onDemand / 1024).toFixed(1)} KB (social card, touch icon, music bed)`,
 );

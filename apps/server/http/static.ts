@@ -34,6 +34,7 @@ const MIME: Record<string, string> = {
   webp: "image/webp",
   ico: "image/x-icon",
   woff2: "font/woff2",
+  mp3: "audio/mpeg",
   json: "application/json",
   txt: "text/plain; charset=utf-8",
   map: "application/json",

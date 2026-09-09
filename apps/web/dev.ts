@@ -18,6 +18,7 @@ const port = Number(process.env.WEB_PORT ?? 3001);
  */
 const STATIC_DIRS: Array<{ prefix: string; dir: string }> = [
   { prefix: "/fonts/", dir: "./src/fonts/" },
+  { prefix: "/audio/", dir: "./src/audio/" },
   { prefix: "/", dir: "./src/static/" },
 ];
 
@@ -28,6 +29,7 @@ const MIME: Record<string, string> = {
   webp: "image/webp",
   ico: "image/x-icon",
   woff2: "font/woff2",
+  mp3: "audio/mpeg",
 };
 
 /** Built once at boot: URL path -> absolute file path. */
@@ -65,5 +67,5 @@ const server = Bun.serve({
 
 console.log(`web     →  ${server.url}`);
 console.log(
-  `static  →  ${staticFiles.size} file(s) from src/static + src/fonts`,
+  `static  →  ${staticFiles.size} file(s) from src/static + src/fonts + src/audio`,
 );

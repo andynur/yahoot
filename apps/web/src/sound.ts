@@ -60,6 +60,7 @@ export function setSoundOn(on: boolean): void {
   }
   if (!on) {
     stopLobbyLoop();
+    if (music) music.pause();
     if (master) master.gain.value = 0;
   } else if (master) {
     master.gain.value = 0.28;
@@ -304,6 +305,72 @@ export function stopLobbyLoop(): void {
     clearInterval(lobbyTimer);
     lobbyTimer = null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// quiz bed — the one recorded asset in the app
+// ---------------------------------------------------------------------------
+
+/**
+ * Background music under a live question.
+ *
+ * The only sound here that is a file rather than an oscillator: half a megabyte,
+ * so it is fetched lazily (`preload: "none"`, first play only) and only ever by
+ * the host — a room of 100 phones must not each pull it down over the same
+ * school wifi the game's WebSockets are running on. It plays through a plain
+ * <audio> element rather than the AudioContext so that a suspended context can
+ * never leave the projector silent; `setSoundOn` pauses it directly.
+ *
+ * Playback is not restarted between questions: the element keeps its position
+ * and the bed simply fades back in, which sounds continuous across a round.
+ */
+const MUSIC_URL = "/audio/quiz-play.mp3";
+/** Well under the cues — this plays *behind* the ticks, not over them. */
+const MUSIC_VOLUME = 0.3;
+const FADE_MS = 400;
+
+let music: HTMLAudioElement | null = null;
+let musicFade: ReturnType<typeof setInterval> | null = null;
+
+/** Ramp the element's volume, then optionally act (pause) at the end. */
+function fadeMusic(to: number, onDone?: () => void): void {
+  if (musicFade) clearInterval(musicFade);
+  const el = music;
+  if (!el) return;
+  const from = el.volume;
+  const steps = Math.max(1, Math.round(FADE_MS / 40));
+  let step = 0;
+  musicFade = setInterval(() => {
+    step++;
+    const v = from + (to - from) * (step / steps);
+    el.volume = Math.min(1, Math.max(0, v));
+    if (step >= steps) {
+      if (musicFade) clearInterval(musicFade);
+      musicFade = null;
+      onDone?.();
+    }
+  }, 40);
+}
+
+/** Fade the bed in. Called when a question opens; safe to call repeatedly. */
+export function startQuizMusic(): void {
+  if (!enabled) return;
+  if (!music) {
+    music = new Audio(MUSIC_URL);
+    music.loop = true;
+    music.preload = "none";
+  }
+  music.volume = 0;
+  // Rejected when no gesture has reached the page yet — the host clicked Start
+  // to get here, so in practice it resolves. Nothing to recover if it doesn't.
+  void music.play().catch(() => {});
+  fadeMusic(MUSIC_VOLUME);
+}
+
+/** Fade the bed out — the reveal sting and the verdict cues need the room. */
+export function stopQuizMusic(): void {
+  if (!music || music.paused) return;
+  fadeMusic(0, () => music?.pause());
 }
 
 // First gesture anywhere unlocks audio for the rest of the session.

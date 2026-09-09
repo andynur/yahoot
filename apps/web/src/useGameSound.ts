@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { GameState } from "@shared/protocol";
-import { sfx, startLobbyLoop, stopLobbyLoop } from "./sound";
+import {
+  sfx,
+  startLobbyLoop,
+  startQuizMusic,
+  stopLobbyLoop,
+  stopQuizMusic,
+} from "./sound";
 import type { useGameSocket } from "./useGameSocket";
 
 type Game = ReturnType<typeof useGameSocket>;
@@ -35,6 +41,14 @@ export function useGameSound(game: Game, role: "host" | "player"): void {
       return;
     }
     stopLobbyLoop();
+
+    // The music bed belongs to the projector: it plays under a live question
+    // and ducks out for every other phase, so the reveal sting, the leaderboard
+    // and the fanfare each land on a quiet room.
+    if (role === "host") {
+      if (state === "QUESTION_ACTIVE") startQuizMusic();
+      else stopQuizMusic();
+    }
 
     switch (state) {
       case "REVEAL":
@@ -108,6 +122,12 @@ export function useGameSound(game: Game, role: "host" | "player"): void {
     else sfx.wrong();
   }, [game.myResult, role]);
 
-  // stop the lobby bed if the view unmounts mid-game
-  useEffect(() => stopLobbyLoop, []);
+  // stop both beds if the view unmounts mid-game
+  useEffect(
+    () => () => {
+      stopLobbyLoop();
+      stopQuizMusic();
+    },
+    [],
+  );
 }
