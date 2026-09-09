@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, getToken, setToken } from "../api";
 import { Confetti } from "../components/Confetti";
 import { FullscreenToggle } from "../components/FullscreenToggle";
@@ -34,6 +34,38 @@ export function Host() {
   const [game, setGame] = useState<{ pin: string; quizTitle: string } | null>(
     null,
   );
+  // Until the server has been asked, we do not know whether a game is running.
+  const [restoring, setRestoring] = useState(Boolean(token));
+
+  /*
+   * Rejoin the game already in progress.
+   *
+   * The PIN lives in React state, so a refresh — or the browser reloading a tab
+   * it had discarded — used to drop the teacher on the dashboard, where hosting
+   * again minted a *new* PIN while the class was still looking at the old one on
+   * the wall. The server knows which session is live, so ask it rather than
+   * trusting anything the tab remembered.
+   */
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    api
+      .activeGame()
+      .then((res) => {
+        if (cancelled || !res.game) return;
+        setGame({ pin: res.game.pin, quizTitle: res.game.quizTitle });
+      })
+      .catch(() => {
+        // An expired token or an offline server: fall through to the dashboard,
+        // which surfaces the real error on its own first request.
+      })
+      .finally(() => {
+        if (!cancelled) setRestoring(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   if (!token) {
     return (
@@ -43,6 +75,16 @@ export function Host() {
           setTok(t);
         }}
       />
+    );
+  }
+
+  // Showing the dashboard first and then jumping into the game would flash the
+  // quiz list at a projector; hold for the one request instead.
+  if (restoring) {
+    return (
+      <div className="screen center">
+        <p className="on-purple big dots">Resuming</p>
+      </div>
     );
   }
 
@@ -201,13 +243,26 @@ function HostGame({
               </span>
             ))}
           </div>
-          <button
-            className="btn green lg"
-            disabled={game.playerCount === 0}
-            onClick={() => game.send({ type: "HOST_START_QUESTION", pin })}
-          >
-            Start
-          </button>
+          <div className="row wrap" style={{ justifyContent: "center" }}>
+            <button
+              className="btn green lg"
+              disabled={game.playerCount === 0}
+              onClick={() => game.send({ type: "HOST_START_QUESTION", pin })}
+            >
+              Start
+            </button>
+            {/* The only way out of a lobby: the machine ends a game by playing
+                it, and the host page now resumes into this one on every load. */}
+            <button
+              className="btn ghost lg"
+              onClick={async () => {
+                await api.closeGame(pin).catch(() => {});
+                onExit();
+              }}
+            >
+              Close game
+            </button>
+          </div>
         </div>
       )}
 

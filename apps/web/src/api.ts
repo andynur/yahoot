@@ -76,6 +76,8 @@ export interface CreatedGame {
   sessionId: string;
   quizTitle: string;
   theme: QuizTheme;
+  /** True when the server handed back a game that was already running. */
+  resumed?: boolean;
 }
 
 export function blankQuestion(
@@ -206,6 +208,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ quizId }),
     }),
+
+  /**
+   * The game this teacher is hosting right now, if any.
+   *
+   * The host page asks on load so a browser refresh returns to the live PIN
+   * instead of the dashboard — the class is looking at that number on the wall.
+   */
+  activeGame: () =>
+    request<{ game: CreatedGame | null }>("/api/games/active"),
+
+  /** End a game from the lobby — the state machine has no other way out. */
+  closeGame: (pin: string) =>
+    request<{ ok: true }>(`/api/games/${pin}`, { method: "DELETE" }),
 
   /**
    * Upload an image file. Returns the `/uploads/…` path to store as media.url,

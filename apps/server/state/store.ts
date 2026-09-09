@@ -44,6 +44,28 @@ export async function saveSnapshot(snap: Snapshot): Promise<void> {
   );
 }
 
+/**
+ * Mark the game as still being attended, without touching its state.
+ *
+ * `updated_at` doubles as the game's "last sign of life": the abandoned sweep
+ * measures its age. Gameplay bumps it through saveSnapshot, but a lobby waiting
+ * for a class to arrive changes nothing for minutes at a time — so the host
+ * socket bumps it as it connects and as it goes away, and the grace period runs
+ * from the moment the projector actually dropped off.
+ */
+export async function touch(pin: string): Promise<void> {
+  run("update live_games set updated_at = ? where pin = ?", Date.now(), pin);
+}
+
+/** When this game last showed a sign of life, or null if it is not live. */
+export async function lastTouchedAt(pin: string): Promise<number | null> {
+  const row = get<{ updated_at: number }>(
+    "select updated_at from live_games where pin = ?",
+    pin,
+  );
+  return row?.updated_at ?? null;
+}
+
 export async function loadSnapshot(pin: string): Promise<Snapshot | null> {
   const row = get<{ snapshot: string }>(
     "select snapshot from live_games where pin = ?",

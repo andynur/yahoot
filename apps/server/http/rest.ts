@@ -280,16 +280,88 @@ const deleteQuiz = route<"/api/quizzes/:id">(async (req) => {
 
 // --- games ---------------------------------------------------------------
 
-const createGame = route(async (req) => {
-  const teacherId = await requireTeacher(req);
-  const { quizId } = await parseBody(req, CreateGameInput);
+/**
+ * The teacher's game that is still running, if there is one.
+ *
+ * A session only counts as live while its `live_*` state exists — a row left
+ * open in `game_sessions` with nothing behind it is an orphan the boot sweep
+ * has yet to close, and resuming into it would hand the host an empty room.
+ */
+function liveSessionOf(
+  teacherId: string,
+): { id: string; pin: string; quizId: string } | null {
+  const row = get<any>(
+    `select s.id, s.pin, s.quiz_id from game_sessions s
+       join live_games g on g.pin = s.pin
+      where s.host_teacher_id = ? and s.status <> 'ended'
+      order by s.created_at desc limit 1`,
+    teacherId,
+  );
+  return row ? { id: row.id, pin: row.pin, quizId: row.quiz_id } : null;
+}
 
+function quizOf(quizId: string, teacherId: string) {
   const quiz = get<any>(
     "select id, title, theme from quizzes where id = ? and teacher_id = ?",
     quizId,
     teacherId,
   );
   if (!quiz) throw new HttpError(404, "quiz not found");
+  return quiz;
+}
+
+/**
+ * The session this teacher is hosting right now, or `null`.
+ *
+ * This is what makes a refresh survivable: the host page holds the PIN in React
+ * state only, so reloading the tab used to drop the teacher back to the
+ * dashboard, where hosting again minted a *new* PIN — the class was left staring
+ * at a number that no longer existed, and the old session stayed open forever.
+ * The server knows which game is live, so the client asks instead of remembering.
+ */
+const activeGame = route(async (req) => {
+  const teacherId = await requireTeacher(req);
+  const live = liveSessionOf(teacherId);
+  if (!live) return json({ game: null });
+
+  const quiz = get<any>("select id, title, theme from quizzes where id = ?", live.quizId);
+  return json({
+    game: {
+      pin: live.pin,
+      sessionId: live.id,
+      quizTitle: quiz?.title ?? "Quiz",
+      theme: fromJson(quiz?.theme, DEFAULT_THEME),
+    },
+  });
+});
+
+const createGame = route(async (req) => {
+  const teacherId = await requireTeacher(req);
+  const { quizId } = await parseBody(req, CreateGameInput);
+
+  const quiz = quizOf(quizId, teacherId);
+
+  /*
+   * One live game per teacher — they have one projector.
+   *
+   * Hosting the quiz that is already running resumes it rather than minting a
+   * second PIN; hosting a different one closes the first, so an abandoned lobby
+   * cannot accumulate. Without this, every stray click left another session open
+   * and another PIN reserved by the partial unique index.
+   */
+  const live = liveSessionOf(teacherId);
+  if (live) {
+    if (live.quizId === quiz.id) {
+      return json({
+        pin: live.pin,
+        sessionId: live.id,
+        quizTitle: quiz.title,
+        theme: fromJson(quiz.theme, DEFAULT_THEME),
+        resumed: true,
+      });
+    }
+    await engine.endGame(live.pin);
+  }
 
   const questionRows = all<any>(
     `select id, kind, prompt, media, choices, correct_index,
@@ -340,6 +412,30 @@ const createGame = route(async (req) => {
     },
     201,
   );
+});
+
+/**
+ * End the game now, from outside the state machine.
+ *
+ * The machine has no LOBBY -> ENDED edge — a game ends by being played to the
+ * last question — which left a teacher who opened a lobby by mistake with no way
+ * out at all once the host page started resuming into it on load. This is that
+ * way out: same `endGame` as the last question, so whatever was played is still
+ * written to the results.
+ */
+const closeGame = route<"/api/games/:pin">(async (req) => {
+  const teacherId = await requireTeacher(req);
+  const pin = req.params.pin;
+  const session = get<any>(
+    `select id from game_sessions
+      where pin = ? and host_teacher_id = ? and status <> 'ended'`,
+    pin,
+    teacherId,
+  );
+  if (!session) throw new HttpError(404, "no open game with that PIN");
+
+  await engine.endGame(pin);
+  return json({ ok: true });
 });
 
 const getResults = route<"/api/games/:pin/results">(async (req) => {
@@ -661,6 +757,8 @@ export function makeRoutes() {
     "/api/quizzes": { GET: listQuizzes, POST: createQuiz },
     "/api/quizzes/:id": { GET: getQuiz, PUT: updateQuiz, DELETE: deleteQuiz },
     "/api/games": { POST: createGame },
+    "/api/games/active": { GET: activeGame },
+    "/api/games/:pin": { DELETE: closeGame },
     "/api/games/:pin/results": { GET: getResults },
     "/api/games/:pin/share": { POST: createShareLink, DELETE: revokeShareLink },
     "/api/public/results/:token": { GET: getPublicResults },

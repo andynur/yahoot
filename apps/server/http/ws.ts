@@ -15,6 +15,7 @@ import {
 import { verifyTeacherToken } from "../auth/jwt";
 import { hostTopic, playerTopic, send } from "../bus";
 import * as engine from "../game/engine";
+import * as store from "../state/store";
 import type { SocketData } from "../socket";
 
 const fail = (ws: ServerWebSocket<SocketData>, message: string) =>
@@ -143,7 +144,14 @@ export const websocket: WebSocketHandler<SocketData> = {
 
   open(ws) {
     ws.subscribe(ws.data.pin);
-    if (ws.data.role === "host") ws.subscribe(hostTopic(ws.data.pin));
+    if (ws.data.role === "host") {
+      ws.subscribe(hostTopic(ws.data.pin));
+      // Both here and in `close` below: the abandoned sweep measures the age of
+      // this timestamp, so bumping it as the projector arrives and again as it
+      // drops makes the grace period run from the disconnect, not from whatever
+      // last happened in a lobby that has been quiet for ten minutes.
+      void store.touch(ws.data.pin);
+    }
     void engine.sendSnapshot(ws, ws.data.pin, ws.data.playerId);
   },
   async message(ws, raw) {
@@ -158,7 +166,10 @@ export const websocket: WebSocketHandler<SocketData> = {
   },
   close(ws) {
     ws.unsubscribe(ws.data.pin);
-    if (ws.data.role === "host") ws.unsubscribe(hostTopic(ws.data.pin));
+    if (ws.data.role === "host") {
+      ws.unsubscribe(hostTopic(ws.data.pin));
+      void store.touch(ws.data.pin);
+    }
     if (ws.data.playerId) ws.unsubscribe(playerTopic(ws.data.playerId));
   },
 };

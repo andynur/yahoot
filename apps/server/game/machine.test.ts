@@ -1,5 +1,11 @@
 import { expect, test, describe } from "bun:test";
-import { transition, isLastQuestion, type GameState } from "./machine";
+import {
+  transition,
+  isLastQuestion,
+  isAbandoned,
+  ABANDONED_AFTER_MS,
+  type GameState,
+} from "./machine";
 
 const ctx = (questionIndex: number, totalQuestions = 3) => ({
   questionIndex,
@@ -76,5 +82,28 @@ describe("game state machine", () => {
 
     expect(state).toBe("ENDED");
     expect(index).toBe(1);
+  });
+});
+
+describe("abandoned games", () => {
+  test("a connected host is never abandoned, however quiet the room", () => {
+    // The lobby case: a teacher waiting for a class to file in changes nothing
+    // for minutes, and closing the game under them would be the worst bug here.
+    expect(
+      isAbandoned({ hostOnline: true, idleMs: ABANDONED_AFTER_MS * 10 }),
+    ).toBe(false);
+  });
+
+  test("a host that has just dropped off gets the whole grace period", () => {
+    expect(isAbandoned({ hostOnline: false, idleMs: 0 })).toBe(false);
+    expect(
+      isAbandoned({ hostOnline: false, idleMs: ABANDONED_AFTER_MS - 1 }),
+    ).toBe(false);
+  });
+
+  test("a host gone for longer than the grace period abandons the game", () => {
+    expect(isAbandoned({ hostOnline: false, idleMs: ABANDONED_AFTER_MS })).toBe(
+      true,
+    );
   });
 });

@@ -29,12 +29,17 @@ import type {
   StateSnapshot as StateSnapshotMsg,
 } from "@shared/protocol";
 import type { ServerWebSocket } from "bun";
-import { publish, send, hostTopic, playerTopic } from "../bus";
-import { nowIso, run, tx } from "../db/db";
+import { hostOnline, publish, send, hostTopic, playerTopic } from "../bus";
+import { all, nowIso, run, tx } from "../db/db";
 import { logError, logGame } from "../log";
 import type { SocketData } from "../socket";
 import * as store from "../state/store";
-import { transition, isLastQuestion, type GameEvent } from "./machine";
+import {
+  transition,
+  isLastQuestion,
+  isAbandoned,
+  type GameEvent,
+} from "./machine";
 import { randomAvatar, randomNickname } from "./nicknames";
 import type { CurrentQuestion, EngineQuestion, Snapshot } from "./types";
 
@@ -587,22 +592,87 @@ export async function endGame(pin: string): Promise<void> {
 
 /** Rebuild auto-close timers after a server restart so no in-flight question hangs. */
 export async function rehydrate(): Promise<void> {
-  const pins = await store.activePins();
-  for (const pin of pins) {
+  let live = 0;
+  for (const pin of await store.activePins()) {
     const snap = await store.loadSnapshot(pin);
+    // An active pin with no snapshot behind it is a leftover, not a game.
     if (!snap) {
       await store.forgetActive(pin);
       continue;
     }
+    live++;
     if (snap.state === "QUESTION_ACTIVE" && snap.current) {
       const remaining = snap.current.deadline - Date.now();
       if (remaining <= 0) await lockAndScore(pin);
       else scheduleLock(pin, remaining);
     }
   }
-  if (pins.length) console.log(`rehydrated ${pins.length} active game(s)`);
+  if (live) console.log(`rehydrated ${live} active game(s)`);
 }
 
 export function broadcast(pin: string, message: ServerToClient): void {
   publish(pin, message);
+}
+
+// ---------------------------------------------------------------------------
+// Abandoned games
+// ---------------------------------------------------------------------------
+
+/**
+ * End every game whose host has gone away and stayed away.
+ *
+ * Without this a closed tab leaves a session open forever: the reports list
+ * fills with "still open" rows, its PIN stays reserved by the partial unique
+ * index, and any student who kept the page open sits in a room nobody is
+ * driving. Ending it is not a delete — `endGame` writes whatever was played to
+ * `game_results` first, so a quiz cut short by a dead laptop still has its
+ * scores.
+ *
+ * The grace period is the point: a teacher whose wifi drops reconnects to the
+ * same PIN and the game carries on (see the host reconnect in Host.tsx).
+ */
+export async function sweepAbandoned(): Promise<string[]> {
+  const ended: string[] = [];
+  for (const pin of await store.activePins()) {
+    const touchedAt = await store.lastTouchedAt(pin);
+    // No live row behind an active pin — nothing to end, just stop tracking it.
+    if (touchedAt === null) {
+      await store.forgetActive(pin);
+      continue;
+    }
+    if (!isAbandoned({ hostOnline: hostOnline(pin), idleMs: Date.now() - touchedAt }))
+      continue;
+
+    logGame("game_abandoned", { pin, idleMs: Date.now() - touchedAt });
+    await endGame(pin);
+    ended.push(pin);
+  }
+  return ended;
+}
+
+/**
+ * Close sessions whose live state is already gone.
+ *
+ * Games abandoned before this sweep existed — and any swept by the six-hour
+ * `store.sweepStale`, which drops the `live_*` rows without touching the
+ * session — are still marked open in `game_sessions`. They have no scores left
+ * to write, so this is the one place a session is closed without going through
+ * `endGame`. Runs once at boot.
+ */
+export async function closeOrphanSessions(): Promise<number> {
+  const orphans = all<{ id: string; pin: string }>(
+    `select id, pin from game_sessions
+      where status <> 'ended'
+        and pin not in (select pin from live_games)`,
+  );
+  if (!orphans.length) return 0;
+  tx(() => {
+    for (const o of orphans)
+      run(
+        "update game_sessions set status = 'ended', ended_at = ? where id = ?",
+        nowIso(),
+        o.id,
+      );
+  });
+  return orphans.length;
 }

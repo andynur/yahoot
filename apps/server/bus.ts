@@ -35,3 +35,16 @@ export function send(
 
 export const playerTopic = (playerId: string): string => `player:${playerId}`;
 export const hostTopic = (pin: string): string => `host:${pin}`;
+
+/**
+ * Is a host screen currently connected to this game?
+ *
+ * Bun tracks subscribers per topic, so this is a counter read rather than any
+ * bookkeeping of our own — and because `host:<pin>` is subscribed in the socket's
+ * `open` and dropped in its `close`, it is exactly as current as the connection.
+ * The abandoned-game sweep uses it to tell "the teacher is still on the projector"
+ * apart from "the tab is gone".
+ */
+export function hostOnline(pin: string): boolean {
+  return (server?.subscriberCount(hostTopic(pin)) ?? 0) > 0;
+}

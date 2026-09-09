@@ -46,10 +46,33 @@ bindServer(server);
 const swept = await sweepStale();
 if (swept) console.log(`swept ${swept} abandoned game(s)`);
 
+// Sessions whose live state is already gone are still marked open in
+// game_sessions, and show in the teacher's reports as "still open" forever.
+const orphans = await engine.closeOrphanSessions();
+if (orphans) console.log(`closed ${orphans} orphaned session(s)`);
+
 // A restart must not lose an in-flight game — rebuild the auto-close timers.
 await engine.rehydrate().catch((err) => {
   console.warn("rehydrate skipped:", err instanceof Error ? err.message : err);
 });
+
+/**
+ * End games the host has walked away from.
+ *
+ * A closed tab or a dead wifi link would otherwise leave the session open for
+ * good — its PIN reserved, its students waiting on a room nobody is driving.
+ * The check is cheap (a subscriber count and one integer per live game), so it
+ * runs often enough that the grace period in `machine.ABANDONED_AFTER_MS` is
+ * what a teacher actually experiences.
+ */
+const ABANDON_SWEEP_INTERVAL_MS = 30_000;
+setInterval(() => {
+  void engine.sweepAbandoned().catch((err) => {
+    logWarn("abandon_sweep_failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
+}, ABANDON_SWEEP_INTERVAL_MS).unref();
 
 /**
  * The OS telling us it is running out of memory.

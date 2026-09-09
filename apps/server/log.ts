@@ -16,6 +16,7 @@ export type GameEventName =
   | "answer"
   | "question_close"
   | "game_end"
+  | "game_abandoned"
   | "disconnect";
 
 interface BaseFields {

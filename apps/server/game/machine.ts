@@ -83,3 +83,29 @@ export function transition(
 export function isLastQuestion(ctx: MachineCtx): boolean {
   return ctx.questionIndex + 1 >= ctx.totalQuestions;
 }
+
+/**
+ * How long a game may go unattended before the server ends it for us.
+ *
+ * A teacher whose laptop drops off the school wifi mid-quiz gets this long to
+ * come back to the same PIN; past it the session is closed and written to the
+ * results, instead of sitting in the reports list as "still open" forever.
+ */
+export const ABANDONED_AFTER_MS = 3 * 60 * 1000;
+
+/**
+ * Should this game be ended without anyone asking?
+ *
+ * Pure, so the rule is testable without a database: a game is abandoned only
+ * when no host screen is connected *and* nothing has happened for the whole
+ * grace period. Host presence alone is not enough — a lobby waiting for a class
+ * to file in is idle by every other measure but must never be closed under the
+ * teacher standing in front of it.
+ */
+export function isAbandoned(input: {
+  hostOnline: boolean;
+  idleMs: number;
+}): boolean {
+  if (input.hostOnline) return false;
+  return input.idleMs >= ABANDONED_AFTER_MS;
+}
