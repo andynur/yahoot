@@ -200,10 +200,26 @@ const S = {
   "ed.editQuiz": { en: "Edit quiz", id: "Sunting kuis" },
   "ed.newQuiz": { en: "New quiz", id: "Kuis baru" },
   "ed.quizTitle": { en: "Quiz title", id: "Judul kuis" },
-  "ed.addMultiple": { en: "+ Multiple choice", id: "+ Pilihan ganda" },
-  "ed.addTrueFalse": { en: "+ True / False", id: "+ Benar / Salah" },
-  "ed.importCsv": { en: "⬆ Import CSV", id: "⬆ Impor CSV" },
-  "ed.csvTemplate": { en: "⬇ CSV template", id: "⬇ Templat CSV" },
+  "ed.addMultiple": { en: "Multiple choice", id: "Pilihan ganda" },
+  "ed.addMultipleHint": {
+    en: "2–6 answers, one of them correct",
+    id: "2–6 jawaban, satu yang benar",
+  },
+  "ed.addTrueFalse": { en: "True / False", id: "Benar / Salah" },
+  "ed.addTrueFalseHint": {
+    en: "Exactly two answers, decided fast",
+    id: "Tepat dua jawaban, cepat diputuskan",
+  },
+  "ed.csvBarTitle": {
+    en: "Already have the questions in a spreadsheet?",
+    id: "Sudah punya soalnya di spreadsheet?",
+  },
+  "ed.csvBarHint": {
+    en: "Import them all at once. The template's last column takes an image or YouTube URL, so the media comes in with the question.",
+    id: "Impor semuanya sekaligus. Kolom terakhir templat menerima URL gambar atau YouTube, jadi medianya ikut terbawa bersama soal.",
+  },
+  "ed.importCsv": { en: "📥 Import CSV", id: "📥 Impor CSV" },
+  "ed.csvTemplate": { en: "📄 Download template", id: "📄 Unduh templat" },
   "ed.imported_one": {
     en: "Imported {count} question.",
     id: "{count} soal diimpor.",

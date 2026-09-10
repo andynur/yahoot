@@ -472,6 +472,15 @@ function QuizEditor({
   const patch = (i: number, next: QuestionDraft) =>
     setQuestions((qs) => qs.map((q, idx) => (idx === i ? next : q)));
 
+  const addQuestion = (kind: QuestionKind) =>
+    setQuestions((qs) => [
+      ...qs,
+      blankQuestion(kind, {
+        timeLimitSeconds: defaultTime,
+        maxPoints: defaultPoints,
+      }),
+    ]);
+
   const move = (i: number, dir: -1 | 1) =>
     setQuestions((qs) => {
       const j = i + dir;
@@ -554,78 +563,40 @@ function QuizEditor({
         onChange={(e) => setTitle(e.target.value)}
       />
 
-      <QuizSettings
-        defaultTime={defaultTime}
-        defaultPoints={defaultPoints}
-        theme={theme}
-        questionCount={questions.length}
-        onTime={setDefaultTime}
-        onPoints={setDefaultPoints}
-        onTheme={setTheme}
-        onApplyToAll={() =>
-          setQuestions((qs) =>
-            qs.map((q) => ({
-              ...q,
-              timeLimitSeconds: defaultTime,
-              maxPoints: defaultPoints,
-            })),
-          )
-        }
-      />
+      {/*
+        Importing is the first thing a teacher with a spreadsheet wants, and it
+        replaces the whole form below — so it sits above the form, not buried
+        under twenty question cards where they would only find it after typing
+        them by hand.
+      */}
+      <section className="panel csv-bar">
+        <div className="csv-bar-copy">
+          <span className="csv-bar-icon" aria-hidden="true">
+            📊
+          </span>
+          <span className="csv-bar-text">
+            <strong className="csv-bar-title">{t("ed.csvBarTitle")}</strong>
+            <span className="csv-bar-hint">{t("ed.csvBarHint")}</span>
+          </span>
+        </div>
 
-      {questions.map((q, i) => (
-        <QuestionCard
-          key={i}
-          index={i}
-          total={questions.length}
-          value={q}
-          onChange={(next) => patch(i, next)}
-          onRemove={() =>
-            setQuestions((qs) => qs.filter((_, idx) => idx !== i))
-          }
-          onMove={(dir) => move(i, dir)}
-        />
-      ))}
+        <div className="row wrap csv-bar-actions">
+          <button
+            className="btn green"
+            type="button"
+            onClick={() => csvRef.current?.click()}
+          >
+            {t("ed.importCsv")}
+          </button>
+          <button
+            className="btn ghost on-paper"
+            type="button"
+            onClick={() => downloadText("quiz-template.csv", CSV_TEMPLATE)}
+          >
+            {t("ed.csvTemplate")}
+          </button>
+        </div>
 
-      <div className="row wrap">
-        <button
-          className="btn ghost"
-          onClick={() =>
-            setQuestions((qs) => [
-              ...qs,
-              blankQuestion("multiple_choice", {
-                timeLimitSeconds: defaultTime,
-                maxPoints: defaultPoints,
-              }),
-            ])
-          }
-        >
-          {t("ed.addMultiple")}
-        </button>
-        <button
-          className="btn ghost"
-          onClick={() =>
-            setQuestions((qs) => [
-              ...qs,
-              blankQuestion("true_false", {
-                timeLimitSeconds: defaultTime,
-                maxPoints: defaultPoints,
-              }),
-            ])
-          }
-        >
-          {t("ed.addTrueFalse")}
-        </button>
-
-        <button className="btn ghost" onClick={() => csvRef.current?.click()}>
-          {t("ed.importCsv")}
-        </button>
-        <button
-          className="btn ghost"
-          onClick={() => downloadText("quiz-template.csv", CSV_TEMPLATE)}
-        >
-          {t("ed.csvTemplate")}
-        </button>
         <input
           ref={csvRef}
           type="file"
@@ -663,18 +634,86 @@ function QuizEditor({
             ]);
           }}
         />
-      </div>
 
-      {importNote && (
-        <div className="notice import-note">
-          {importNote.map((line, i) => (
-            <div key={i}>{line}</div>
-          ))}
-          <button className="link" onClick={() => setImportNote(null)}>
-            {t("ed.dismiss")}
-          </button>
-        </div>
-      )}
+        {importNote && (
+          <div className="import-note">
+            {importNote.map((line, i) => (
+              <div key={i}>{line}</div>
+            ))}
+            <button className="link" onClick={() => setImportNote(null)}>
+              {t("ed.dismiss")}
+            </button>
+          </div>
+        )}
+      </section>
+
+      <QuizSettings
+        defaultTime={defaultTime}
+        defaultPoints={defaultPoints}
+        theme={theme}
+        questionCount={questions.length}
+        onTime={setDefaultTime}
+        onPoints={setDefaultPoints}
+        onTheme={setTheme}
+        onApplyToAll={() =>
+          setQuestions((qs) =>
+            qs.map((q) => ({
+              ...q,
+              timeLimitSeconds: defaultTime,
+              maxPoints: defaultPoints,
+            })),
+          )
+        }
+      />
+
+      {questions.map((q, i) => (
+        <QuestionCard
+          key={i}
+          index={i}
+          total={questions.length}
+          value={q}
+          onChange={(next) => patch(i, next)}
+          onRemove={() =>
+            setQuestions((qs) => qs.filter((_, idx) => idx !== i))
+          }
+          onMove={(dir) => move(i, dir)}
+        />
+      ))}
+
+      <div className="add-question-row">
+        <button
+          className="add-tile mc"
+          type="button"
+          onClick={() => addQuestion("multiple_choice")}
+        >
+          <span className="add-tile-icon" aria-hidden="true">
+            🔤
+          </span>
+          <span className="add-tile-text">
+            <span className="add-tile-label">{t("ed.addMultiple")}</span>
+            <span className="add-tile-hint">{t("ed.addMultipleHint")}</span>
+          </span>
+          <span className="add-tile-plus" aria-hidden="true">
+            +
+          </span>
+        </button>
+        <button
+          className="add-tile tf"
+          type="button"
+          onClick={() => addQuestion("true_false")}
+        >
+          <span className="add-tile-icon" aria-hidden="true">
+            ⚖️
+          </span>
+          <span className="add-tile-text">
+            <span className="add-tile-label">{t("ed.addTrueFalse")}</span>
+            <span className="add-tile-hint">{t("ed.addTrueFalseHint")}</span>
+          </span>
+          <span className="add-tile-plus" aria-hidden="true">
+            +
+          </span>
+        </button>
+      </div>
 
       {error && <p className="notice warn">{error}</p>}
 
