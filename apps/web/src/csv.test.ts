@@ -114,6 +114,56 @@ describe("questionsFromCsv", () => {
     expect(errors[2]).toContain("Row 4");
   });
 
+  test("the template's media column becomes image, video and none", () => {
+    const { questions } = questionsFromCsv(CSV_TEMPLATE, defaults);
+    expect(questions[0]?.media).toEqual({
+      kind: "image",
+      url: "https://picsum.photos/seed/canberra/800/450",
+    });
+    expect(questions[1]?.media).toEqual({
+      kind: "video",
+      url: "https://www.youtube.com/watch?v=aircAruvnKk",
+    });
+    expect(questions[2]?.media).toEqual({ kind: "none" });
+  });
+
+  test("a youtu.be link is a video, an /uploads/ path an image", () => {
+    const { questions } = questionsFromCsv(
+      [
+        "Q1?,abcd,a,b,,,1,,,https://youtu.be/aircAruvnKk",
+        "Q2?,abcd,a,b,,,1,,,/uploads/abc.webp",
+      ].join("\n"),
+      defaults,
+    );
+    expect(questions[0]?.media).toEqual({
+      kind: "video",
+      url: "https://youtu.be/aircAruvnKk",
+    });
+    expect(questions[1]?.media).toEqual({
+      kind: "image",
+      url: "/uploads/abc.webp",
+    });
+  });
+
+  test("a media url the server would reject is reported, not fatal", () => {
+    const { questions, errors } = questionsFromCsv(
+      "Q?,abcd,a,b,,,1,,,not-a-url",
+      defaults,
+    );
+    expect(questions).toHaveLength(1);
+    expect(questions[0]?.media).toEqual({ kind: "none" });
+    expect(errors[0]).toContain("Row 1");
+  });
+
+  test("rows without a media column still import", () => {
+    const { questions, errors } = questionsFromCsv(
+      "Q?,abcd,a,b,,,1,,",
+      defaults,
+    );
+    expect(errors).toEqual([]);
+    expect(questions[0]?.media).toEqual({ kind: "none" });
+  });
+
   test("an empty file is an error, not an empty import", () => {
     expect(questionsFromCsv("", defaults).errors.length).toBeGreaterThan(0);
   });
