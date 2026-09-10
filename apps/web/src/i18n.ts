@@ -124,13 +124,14 @@ const S = {
   "dash.title": { en: "Dashboard", id: "Beranda" },
   "dash.reports": { en: "Reports", id: "Laporan" },
   "dash.signOut": { en: "Sign out", id: "Keluar" },
-  "dash.tagline": {
-    en: "Your quizzes — edit, then host one on the big screen.",
-    id: "Kuis Anda — sunting, lalu tayangkan di layar besar.",
+  "dash.yourQuizzes": { en: "Your quizzes", id: "Kuis kamu" },
+  "dash.emptyTitle": {
+    en: "Nothing to host yet",
+    id: "Belum ada yang bisa ditayangkan",
   },
   "dash.empty": {
-    en: "No quizzes yet. Create your first one below.",
-    id: "Belum ada kuis. Buat yang pertama di bawah ini.",
+    en: "Build a quiz, then put it on the projector and let the class join with a PIN.",
+    id: "Buat satu kuis, tayangkan di proyektor, lalu biarkan kelas bergabung dengan PIN.",
   },
   "dash.noMatch": {
     en: "No quiz matches “{query}”.",

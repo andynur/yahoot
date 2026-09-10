@@ -91,6 +91,13 @@ const SORTS: Record<SortKey, (a: QuizSummary, b: QuizSummary) => number> = {
  */
 function StatRow({ stats }: { stats: TeacherStats | null }) {
   const t = useT();
+
+  // A brand-new teacher gets four zeros, which is a wall of nothing above the
+  // one thing they came here to do. Hidden only once the numbers have actually
+  // arrived and are all zero — while they are still loading the tiles stay put,
+  // so an established dashboard never reflows under the cursor.
+  if (stats && stats.quizzes === 0 && stats.gamesPlayed === 0) return null;
+
   // Rendered even before the numbers land, so the page does not jump when they
   // do — a dashboard that reflows under the cursor loses a click.
   const tiles = [
@@ -260,11 +267,27 @@ function QuizList({
         </div>
       </header>
 
-      <p className="tagline">{t("dash.tagline")}</p>
-
       <StatRow stats={stats} />
 
       {error && <p className="notice warn">{error}</p>}
+
+      {/*
+        The list gets a heading and the "new quiz" button, rather than a line of
+        prose telling a teacher what a dashboard is for. The button lives up here
+        because it is the only action on this page that is not attached to a row
+        — at the bottom it sat below however many quizzes the page was showing.
+      */}
+      {quizzes && quizzes.length > 0 && (
+        <div className="section-head">
+          <h2 className="section-title">
+            <span aria-hidden="true">📚</span> {t("dash.yourQuizzes")}
+            <span className="section-count">{quizzes.length}</span>
+          </h2>
+          <button className="btn green" onClick={() => navigate(hostPath.new)}>
+            {t("dash.newQuiz")}
+          </button>
+        </div>
+      )}
 
       {quizzes && quizzes.length > 0 && (
         <div className="list-controls">
@@ -315,7 +338,19 @@ function QuizList({
 
       <div className="quiz-list">
         {quizzes?.length === 0 && (
-          <p className="on-purple">{t("dash.empty")}</p>
+          <div className="panel empty-quizzes">
+            <span className="empty-emoji" aria-hidden="true">
+              🎬
+            </span>
+            <strong className="empty-title">{t("dash.emptyTitle")}</strong>
+            <p className="empty-body">{t("dash.empty")}</p>
+            <button
+              className="btn green lg"
+              onClick={() => navigate(hostPath.new)}
+            >
+              {t("dash.newQuiz")}
+            </button>
+          </div>
         )}
         {quizzes && quizzes.length > 0 && matched.length === 0 && (
           <p className="on-purple">
@@ -324,6 +359,18 @@ function QuizList({
         )}
         {visible.map((q) => (
           <div key={q.id} className="quiz-row">
+            {/*
+              The badge is the quiz's own showcase colour, not decoration: it is
+              what the class will see on the projector, so the list looks like
+              the thing it launches.
+            */}
+            <span
+              className="quiz-badge"
+              style={{ background: THEME_SWATCH[q.theme.preset] }}
+              aria-hidden="true"
+            >
+              {q.title.trim().charAt(0).toUpperCase() || "?"}
+            </span>
             <div className="quiz-row-main">
               <strong>{q.title}</strong>
               <span className="session-meta">
@@ -425,10 +472,6 @@ function QuizList({
           </button>
         </nav>
       )}
-
-      <button className="btn green lg" onClick={() => navigate(hostPath.new)}>
-        {t("dash.newQuiz")}
-      </button>
     </div>
   );
 }

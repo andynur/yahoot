@@ -807,6 +807,40 @@ button.answer:active {
   flex-direction: column;
   gap: 12px;
 }
+/*
+ * The list's own heading, carrying the one action on this page that belongs to
+ * no single row. It replaces a line of prose that told a teacher what their own
+ * dashboard was for.
+ */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.section-count {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 2px 10px;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
 .quiz-row {
   background: #fff;
   border-radius: 12px;
@@ -817,16 +851,69 @@ button.answer:active {
   align-items: center;
   justify-content: space-between;
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.16);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.quiz-row:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.18);
+}
+.quiz-badge {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 900;
+  font-size: 1.3rem;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 .quiz-row-main {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  /* takes the space between the badge and the buttons, so long titles wrap
+     instead of pushing Host and Delete onto their own line */
+  flex: 1 1 200px;
+  min-width: 0;
 }
 .quiz-row-main strong {
   font-size: 1.15rem;
   font-weight: 900;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The empty state is a card, not a sentence floating on the backdrop: a teacher
+ * signing in for the first time should land on something that looks finished
+ * and says what to do next.
+ */
+.empty-quizzes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: clamp(26px, 5vw, 44px) 24px;
+}
+.empty-emoji {
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.empty-title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--ink);
+}
+.empty-body {
+  margin: 0;
+  max-width: 42ch;
+  color: var(--muted);
+  font-weight: 600;
 }
 
 /* Quiz editor ---------------------------------------------------------------- */
