@@ -52,9 +52,9 @@ const lockTimers = new Map<string, ReturnType<typeof setTimeout>>();
  * How long a question is on screen before it accepts answers.
  *
  * Long enough to read the prompt and stop a mis-tap carried over from the last
- * screen; short enough that a ten-question quiz does not gain half a minute.
+ * screen; short enough that a ten-question quiz does not gain a full minute.
  */
-const LEAD_IN_MS = 3000;
+const LEAD_IN_MS = 5000;
 
 /** Cosmetic emoji-spam throttle, keyed by playerId. Not game state. */
 const lastReactAt = new Map<string, number>();
