@@ -110,10 +110,41 @@ Still run `./scripts/release.sh` locally when the **UI** changed, so the fresh
 - **Uptime alert (free, external)**: point [healthchecks.io](https://healthchecks.io)
   or UptimeRobot at `https://your-domain/api/health` — it returns `503` if SQLite
   is unreadable, not just when the process is down.
-- **Web dashboard (optional, ~30 MB)**: [Beszel](https://beszel.dev) — one agent
-  binary, CPU/RAM/disk/network history and alerts in a small UI. Lighter than
-  Netdata, far lighter than the Easypanel stack.
+- **Host dashboard**: [Beszel](https://beszel.dev) serves CPU/RAM/disk/network
+  history and alerts at `/beszel` when installed. It is lighter than Netdata
+  and remains separate from the real-time quiz process.
 - The server already logs a line on OS memory pressure (see `index.ts`).
+
+### Private operations page
+
+`https://your-domain/ops` is a read-only application dashboard, separate from
+teacher access. It shows Bun memory/CPU, API traffic, active games, WebSocket
+connections and close codes, plus a bounded recent-error list. It refreshes
+every 10 seconds and intentionally keeps only a 15-minute in-memory window;
+it is not a replacement for host history or alerts.
+
+`deploy/setup.sh` creates a random operations password once. Retrieve it over
+SSH without putting it in shell history:
+
+```bash
+sudo cat /etc/caddy/yahoot-ops-password
+```
+
+Enter that password once in the `/ops` page's regular sign-in form. Yahoot
+stores only a 12-hour, signed, HttpOnly, `Secure`, `SameSite=Strict` session
+cookie in the browser; it does not put a credential in the URL or use a browser
+Basic Auth dialog. The Bun process is bound to `127.0.0.1` in production. Do
+not expose port 3020 in a firewall rule.
+
+For outage and dependency alerts, create an external HTTPS monitor against
+`https://your-domain/api/health` (UptimeRobot or Healthchecks). The probe reads
+SQLite and returns `503` when it is unavailable, so it catches more than a
+dead process. Configure the alert destination in that external provider.
+
+Beszel owns its own sign-in and initial admin onboarding at `/beszel`; it is
+not protected by the Yahoot operations password. Its hub and agent are separate
+components, so use an external UptimeRobot/Healthchecks monitor too: an on-box
+dashboard cannot alert when the entire VPS is down.
 
 ## Backups
 

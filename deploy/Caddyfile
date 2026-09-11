@@ -1,12 +1,30 @@
 # Reference only — deploy/setup.sh writes the real /etc/caddy/Caddyfile with
 # your DOMAIN baked in. Keep this in sync if you change the proxy config.
 #
-# Caddy does two things: automatic HTTPS (Let's Encrypt) and proxying every
-# request — including the /ws WebSocket upgrade — to the Bun server on :3020.
-# The Bun server already serves the React app itself, so there is nothing else
-# to configure.
+# Caddy terminates HTTPS and proxies every request — including the /ws WebSocket
+# upgrade — to Bun on :3020. `/ops` uses the app's signed HttpOnly session.
+# Beszel owns its own user sign-in and needs APP_URL configured for its subpath.
 
 quiz.example.com {
-	reverse_proxy 127.0.0.1:3020
+	handle /api/realtime {
+		reverse_proxy 127.0.0.1:8090 {
+			transport http {
+				read_timeout 360s
+			}
+		}
+	}
+	handle_path /beszel* {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy 127.0.0.1:8090 {
+			transport http {
+				read_timeout 360s
+			}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3020
+	}
 	encode zstd gzip
 }

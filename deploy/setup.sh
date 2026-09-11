@@ -70,6 +70,7 @@ if [ ! -f "$APP_DIR/.env" ]; then
 	cat >"$APP_DIR/.env" <<EOF
 NODE_ENV=production
 SERVER_PORT=3020
+BIND_HOST=127.0.0.1
 DATABASE_PATH=$APP_DIR/data/yahoot.db
 JWT_SECRET=$(openssl rand -hex 32)
 WEB_ORIGIN=https://$PRIMARY_DOMAIN
@@ -78,6 +79,7 @@ EOF
 else
 	# Rotating the secret would log every teacher out; only the origin follows DOMAIN.
 	sed -i "s#^WEB_ORIGIN=.*#WEB_ORIGIN=https://$PRIMARY_DOMAIN#" "$APP_DIR/.env"
+	grep -q '^BIND_HOST=' "$APP_DIR/.env" || echo 'BIND_HOST=127.0.0.1' >>"$APP_DIR/.env"
 	echo ">> kept existing JWT_SECRET, updated WEB_ORIGIN"
 fi
 chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
@@ -97,17 +99,70 @@ if ! command -v caddy &>/dev/null; then
 	apt-get update -qq && apt-get install -y -qq caddy
 fi
 
+# Keep the credentials out of the repository. The hash is safe to give the
+# application; the one-time plaintext can be recovered over SSH only.
+if [ ! -f /etc/caddy/yahoot-ops.env ]; then
+	OPS_PASSWORD=$(openssl rand -base64 24 | tr -d '\n')
+	OPS_PASSWORD_HASH=$(caddy hash-password --plaintext "$OPS_PASSWORD")
+	install -m 600 /dev/null /etc/caddy/yahoot-ops.env
+	{
+		echo "YAHOOT_OPS_PASSWORD_HASH='$OPS_PASSWORD_HASH'"
+		echo "# Retrieve the initial password securely: sudo cat /etc/caddy/yahoot-ops-password"
+	} >/etc/caddy/yahoot-ops.env
+	printf '%s\n' "$OPS_PASSWORD" >/etc/caddy/yahoot-ops-password
+	chmod 600 /etc/caddy/yahoot-ops-password
+	echo ">> generated private /ops credentials; retrieve with sudo cat /etc/caddy/yahoot-ops-password"
+fi
+
+# The app verifies the same bcrypt hash and then issues its own signed,
+# HttpOnly session cookie. This avoids browser Basic Auth dialogs while keeping
+# the plaintext outside both the repository and the application environment.
+if ! grep -q '^OPS_PASSWORD_HASH=' "$APP_DIR/.env"; then
+	OPS_PASSWORD_HASH=$(sed -n "s/^YAHOOT_OPS_PASSWORD_HASH='\\(.*\\)'$/\\1/p" /etc/caddy/yahoot-ops.env)
+	[ -n "$OPS_PASSWORD_HASH" ]
+	printf "OPS_PASSWORD_HASH='%s'\\n" "$OPS_PASSWORD_HASH" >>"$APP_DIR/.env"
+	chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
+	chmod 600 "$APP_DIR/.env"
+fi
+
+install -d -m 755 /etc/systemd/system/caddy.service.d
+cat >/etc/systemd/system/caddy.service.d/yahoot-ops.conf <<EOF
+[Service]
+EnvironmentFile=/etc/caddy/yahoot-ops.env
+EOF
+systemctl daemon-reload
+
 # Written here rather than copied, so the domain is baked in with no hand-editing.
 cat >/etc/caddy/Caddyfile <<EOF
 # Managed by deploy/setup.sh — re-run it to change the domain.
 $CADDY_SITE {
-	reverse_proxy 127.0.0.1:3020
+	handle /api/realtime {
+		reverse_proxy 127.0.0.1:8090 {
+			transport http {
+				read_timeout 360s
+			}
+		}
+	}
+	handle_path /beszel* {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy 127.0.0.1:8090 {
+			transport http {
+				read_timeout 360s
+			}
+		}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:3020
+	}
 	encode zstd gzip
 }
 EOF
+set -a && . /etc/caddy/yahoot-ops.env && set +a
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl enable caddy
-systemctl reload caddy || systemctl restart caddy
+systemctl restart caddy
 
 # --- systemd service ----------------------------------------------------
 cp "$APP_DIR/deploy/yahoot.service" /etc/systemd/system/yahoot.service
