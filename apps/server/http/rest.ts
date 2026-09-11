@@ -6,6 +6,8 @@ import { DEFAULT_AVATAR, DEFAULT_THEME } from "@shared/protocol";
 import { all, db, fromJson, get, nowIso, run, tx } from "../db/db";
 import { env } from "../env";
 import { logWarn } from "../log";
+import { opsMonitor } from "../monitor";
+import { clearOpsSessionCookie, createOpsSessionCookie } from "../ops-auth";
 import { signTeacherToken } from "../auth/jwt";
 import * as engine from "../game/engine";
 import type { EngineQuestion } from "../game/types";
@@ -17,8 +19,20 @@ import {
   recordSuccess,
   retryAfterSeconds,
 } from "./ratelimit";
-import { HttpError, json, parseBody, requireTeacher, route } from "./respond";
-import { CreateGameInput, Credentials, QuizInput } from "./schemas";
+import {
+  HttpError,
+  json,
+  parseBody,
+  requireOps,
+  requireTeacher,
+  route,
+} from "./respond";
+import {
+  CreateGameInput,
+  Credentials,
+  OpsCredentials,
+  QuizInput,
+} from "./schemas";
 import type { QuestionInput } from "./schemas";
 import { uploadRoutes } from "./uploads";
 
@@ -785,6 +799,84 @@ const health = route(async () => {
   );
 });
 
+// --- operations ------------------------------------------------------------
+
+/**
+ * Private, read-only app metrics. It uses its own signed cookie, never teacher
+ * auth, so a teacher account cannot read operational data.
+ */
+const opsLogin = route(async (req, server) => {
+  const key = `ops:${clientKey(req, server?.requestIP(req)?.address ?? null)}`;
+  if (isThrottled(key)) {
+    const retryAfter = retryAfterSeconds(key);
+    logWarn("ops_login_throttled", { key, retryAfter });
+    return new Response(
+      JSON.stringify({ error: "too many attempts — try again later" }),
+      {
+        status: 429,
+        headers: {
+          "content-type": "application/json",
+          "retry-after": String(retryAfter),
+        },
+      },
+    );
+  }
+
+  const { password } = await parseBody(req, OpsCredentials);
+  if (
+    !env.OPS_PASSWORD_HASH ||
+    !(await Bun.password.verify(password, env.OPS_PASSWORD_HASH))
+  ) {
+    recordFailure(key);
+    throw new HttpError(401, "invalid operations password");
+  }
+
+  recordSuccess(key);
+  const response = json({ ok: true });
+  response.headers.set("set-cookie", createOpsSessionCookie());
+  return response;
+});
+
+const opsLogout = route(async (req) => {
+  requireOps(req);
+  const response = json({ ok: true });
+  response.headers.set("set-cookie", clearOpsSessionCookie());
+  return response;
+});
+
+const opsMonitorSnapshot = route(async (req) => {
+  requireOps(req);
+  const games = all<{
+    pin: string;
+    snapshot: string;
+    updated_at: number;
+    players: number;
+  }>(
+    `select live_games.pin, live_games.snapshot, live_games.updated_at,
+            count(live_players.player_id) as players
+       from live_games
+       left join live_players on live_players.pin = live_games.pin
+      group by live_games.pin, live_games.snapshot, live_games.updated_at
+      order by live_games.updated_at desc`,
+  ).map((game) => {
+    const snapshot = fromJson<{ state?: string }>(game.snapshot, {});
+    return {
+      pin: game.pin,
+      state: snapshot.state ?? "UNKNOWN",
+      players: game.players,
+      idleSeconds: Math.max(
+        0,
+        Math.round((Date.now() - game.updated_at) / 1000),
+      ),
+    };
+  });
+
+  return json({
+    ...opsMonitor.snapshot(),
+    games: { active: games },
+  });
+});
+
 /**
  * The handful of server settings the browser needs to render itself correctly.
  *
@@ -802,6 +894,9 @@ const config = route(async () =>
 export function makeRoutes() {
   return {
     "/api/health": { GET: health },
+    "/api/ops/login": { POST: opsLogin },
+    "/api/ops/logout": { POST: opsLogout },
+    "/api/ops/monitor": { GET: opsMonitorSnapshot },
     "/api/config": { GET: config },
     "/api/auth/register": { POST: register },
     "/api/auth/login": { POST: login },

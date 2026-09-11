@@ -8,6 +8,7 @@
  * Never log answer *content* before a question closes — the log would leak the
  * correct answer to anyone tailing it.
  */
+import { opsMonitor } from "./monitor";
 
 export type GameEventName =
   | "join"
@@ -49,6 +50,7 @@ export function logError(
   err: unknown,
   fields: object = {},
 ): void {
+  opsMonitor.recordError(event, err);
   emit("error", event, {
     ...fields,
     error: err instanceof Error ? err.message : String(err),

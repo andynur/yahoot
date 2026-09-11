@@ -52,6 +52,10 @@ export const env = {
   JWT_SECRET: required("JWT_SECRET"),
   // PORT is what most PaaS hosts (Easypanel, Railway, Fly…) inject.
   SERVER_PORT: Number(process.env.PORT ?? process.env.SERVER_PORT ?? 3020),
+  /** Set to 127.0.0.1 when Caddy is the only public ingress. */
+  BIND_HOST: process.env.BIND_HOST,
+  /** Bcrypt or Argon2 hash of the separate operations-dashboard password. */
+  OPS_PASSWORD_HASH: process.env.OPS_PASSWORD_HASH,
   /** Set to "production" in the container; tightens CORS. */
   NODE_ENV: process.env.NODE_ENV ?? "development",
   IS_PRODUCTION: (process.env.NODE_ENV ?? "development") === "production",

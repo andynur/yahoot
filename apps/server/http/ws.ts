@@ -16,6 +16,7 @@ import { verifyTeacherToken } from "../auth/jwt";
 import { hostTopic, playerTopic, send } from "../bus";
 import * as engine from "../game/engine";
 import * as store from "../state/store";
+import { opsMonitor } from "../monitor";
 import type { SocketData } from "../socket";
 
 const fail = (ws: ServerWebSocket<SocketData>, message: string) =>
@@ -31,18 +32,24 @@ export async function handleUpgrade(
   // The PIN is shown grouped ("142 001"); accept it however it was typed.
   const pin = normalizePin(url.searchParams.get("pin") ?? "");
   const role = url.searchParams.get("role") === "host" ? "host" : "player";
-  if (!pin) return new Response("missing pin", { status: 400 });
+  if (!pin) {
+    opsMonitor.recordWsRejectedUpgrade();
+    return new Response("missing pin", { status: 400 });
+  }
 
   let teacherId: string | null = null;
   if (role === "host") {
     teacherId = await verifyTeacherToken(url.searchParams.get("token"));
-    if (!teacherId) return new Response("unauthorized", { status: 401 });
+    if (!teacherId) {
+      opsMonitor.recordWsRejectedUpgrade();
+      return new Response("unauthorized", { status: 401 });
+    }
   }
 
   const data: SocketData = { pin, role, playerId: null, teacherId };
-  return server.upgrade(req, { data })
-    ? undefined
-    : new Response("expected a websocket upgrade", { status: 426 });
+  if (server.upgrade(req, { data })) return undefined;
+  opsMonitor.recordWsRejectedUpgrade();
+  return new Response("expected a websocket upgrade", { status: 426 });
 }
 
 function requireHost(ws: ServerWebSocket<SocketData>): boolean {
@@ -143,6 +150,7 @@ export const websocket: WebSocketHandler<SocketData> = {
   closeOnBackpressureLimit: true,
 
   open(ws) {
+    opsMonitor.recordWsOpen(ws.data.role);
     ws.subscribe(ws.data.pin);
     if (ws.data.role === "host") {
       ws.subscribe(hostTopic(ws.data.pin));
@@ -159,12 +167,14 @@ export const websocket: WebSocketHandler<SocketData> = {
       typeof raw === "string" ? raw : raw.toString(),
     );
     if (!msg) {
+      opsMonitor.recordWsInvalidMessage();
       fail(ws, "malformed or unknown message");
       return;
     }
     await dispatch(ws, msg);
   },
-  close(ws) {
+  close(ws, code) {
+    opsMonitor.recordWsClose(ws.data.role, code);
     ws.unsubscribe(ws.data.pin);
     if (ws.data.role === "host") {
       ws.unsubscribe(hostTopic(ws.data.pin));

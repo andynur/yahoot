@@ -13,6 +13,10 @@ export const Credentials = z.object({
 });
 export type Credentials = z.infer<typeof Credentials>;
 
+export const OpsCredentials = z.object({
+  password: z.string().min(1).max(200),
+});
+
 /** Only http(s) links or our own /uploads/… paths are allowed as media URLs. */
 const MediaUrl = z
   .string()

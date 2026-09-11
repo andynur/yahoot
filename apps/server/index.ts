@@ -4,7 +4,7 @@
  * `server.publish(pin, ...)` from anywhere (see ./bus).
  */
 import { bindServer } from "./bus";
-import { logWarn } from "./log";
+import { logError, logWarn } from "./log";
 import { env } from "./env";
 import { migrate } from "./db/migrate";
 import * as engine from "./game/engine";
@@ -16,6 +16,7 @@ import { sweepStale } from "./state/store";
 
 const server = Bun.serve({
   port: env.SERVER_PORT,
+  hostname: env.BIND_HOST,
   /**
    * Bun's default is 10 s of inactivity. That is fine for the API, but a teacher
    * uploading a photo over a school's upstream link can easily stall longer than
@@ -34,7 +35,7 @@ const server = Bun.serve({
   },
   websocket,
   error(err) {
-    console.error("server error:", err);
+    logError("server_error", err);
     return new Response("internal error", { status: 500 });
   },
 });

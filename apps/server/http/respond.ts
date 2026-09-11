@@ -1,6 +1,8 @@
 import type { ZodType } from "zod";
 import { env } from "../env";
 import { bearer, verifyTeacherToken } from "../auth/jwt";
+import { opsMonitor } from "../monitor";
+import { hasOpsSession } from "../ops-auth";
 import type { SocketData } from "../socket";
 
 /** Is this origin a local dev / LAN address we should allow in dev? */
@@ -73,6 +75,7 @@ export class HttpError extends Error {
 
 export function toResponse(err: unknown): Response {
   if (err instanceof HttpError) return json({ error: err.message }, err.status);
+  opsMonitor.recordError("unhandled_route_error", err);
   console.error("unhandled route error:", err);
   return json({ error: "internal error" }, 500);
 }
@@ -86,10 +89,22 @@ type RouteFn<P extends string> = (
 export function route<P extends string>(fn: RouteFn<P>): RouteFn<P> {
   return async (req, server) => {
     const origin = req.headers.get("origin");
+    const started = performance.now();
+    let status = 500;
     try {
-      return applyCors(await fn(req, server), origin);
+      const response = applyCors(await fn(req, server), origin);
+      status = response.status;
+      return response;
     } catch (err) {
-      return applyCors(toResponse(err), origin);
+      const response = applyCors(toResponse(err), origin);
+      status = response.status;
+      return response;
+    } finally {
+      opsMonitor.recordHttp(
+        new URL(req.url).pathname,
+        status,
+        performance.now() - started,
+      );
     }
   };
 }
@@ -100,6 +115,12 @@ export async function requireTeacher(req: Request): Promise<string> {
   );
   if (!teacherId) throw new HttpError(401, "authentication required");
   return teacherId;
+}
+
+/** Require the separate signed, HttpOnly operations session. */
+export function requireOps(req: Request): void {
+  if (!hasOpsSession(req))
+    throw new HttpError(401, "operations sign-in required");
 }
 
 export async function parseBody<T>(

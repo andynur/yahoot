@@ -1,6 +1,7 @@
 import type { Server, ServerWebSocket } from "bun";
 import type { ServerToClient } from "@shared/protocol";
 import type { SocketData } from "./socket";
+import { opsMonitor } from "./monitor";
 
 /**
  * Thin wrapper over Bun's native WebSocket pub/sub. The engine talks to clients
@@ -23,14 +24,19 @@ export function bindServer(s: Server<SocketData>): void {
 }
 
 export function publish(topic: string, message: ServerToClient): void {
-  server?.publish(topic, JSON.stringify(message));
+  const payload = JSON.stringify(message);
+  const recipients = server?.subscriberCount(topic) ?? 0;
+  opsMonitor.recordWsOutbound(payload.length, recipients);
+  server?.publish(topic, payload);
 }
 
 export function send(
   ws: ServerWebSocket<SocketData>,
   message: ServerToClient,
 ): void {
-  ws.send(JSON.stringify(message));
+  const payload = JSON.stringify(message);
+  opsMonitor.recordWsOutbound(payload.length);
+  ws.send(payload);
 }
 
 export const playerTopic = (playerId: string): string => `player:${playerId}`;
