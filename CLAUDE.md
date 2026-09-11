@@ -76,6 +76,12 @@ download. Do not "simplify" that away.
 `bun dev` · `bun test` · `bunx tsc --noEmit` · `bun run db:migrate` · `bun run db:seed`
 `bun run build:web` · `bun run check:web` · `bun run loadtest` · `bun run audit`
 
+## Language standard
+
+Write all Markdown, technical documentation, code comments, docblocks, commit
+messages, and pull request text in English. Indonesian is reserved for
+intentional user-facing localization and fixtures that verify localized behavior.
+
 ## Deploying
 
 The container ships the backend **plus the committed `apps/web/dist` bundle**,

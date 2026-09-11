@@ -202,6 +202,10 @@ school hosting simultaneous games would need a different fan-out design.
 
 Issues and pull requests are welcome.
 
+Write Markdown, technical documentation, code comments, commit messages, and
+pull request text in English. Indonesian belongs only in intentional UI
+localization or tests of localized behavior.
+
 ```bash
 bun install
 bun test && bunx tsc --noEmit
