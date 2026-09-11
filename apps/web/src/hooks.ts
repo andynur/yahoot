@@ -59,7 +59,7 @@ export function useQuestionOpen(startsAt: number | undefined | null): boolean {
   return open;
 }
 
-/** Whole seconds until `at`, ticking. Used for the lead-in "3 · 2 · 1". */
+/** Whole seconds until `at`, ticking. Used for the lead-in "5 · 4 · 3 · 2 · 1". */
 export function useSecondsUntil(at: number | undefined | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

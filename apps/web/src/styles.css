@@ -968,6 +968,9 @@ button.answer:active {
   gap: 12px;
   margin-top: 4px;
 }
+.section-heading {
+  min-width: 0;
+}
 .section-title {
   display: flex;
   align-items: center;
@@ -987,6 +990,13 @@ button.answer:active {
   padding: 2px 10px;
   text-shadow: none;
   font-variant-numeric: tabular-nums;
+}
+.section-last-game {
+  margin: 1px 0 0 32px;
+  color: #d9c9ff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .quiz-row {
@@ -2219,16 +2229,8 @@ code {
   stroke-linejoin: round;
 }
 
-/*
- * The credit bar steps aside while a question is up.
- *
- * `.site-footer` is a sibling of the stage (App renders the view, then the
- * footer), so the state the host is in can reach it. It stays on the lobby and
- * the podium — where the room is reading the screen, not racing a timer — and
- * the height it frees goes to the answer buttons, which is exactly when the
- * layout is tightest.
- */
-.screen.stage.playing ~ .site-footer {
+/* The player credit only belongs on the PIN entry page, never in a game. */
+.player-game ~ .site-footer {
   display: none;
 }
 .screen.stage.playing {
@@ -2467,14 +2469,6 @@ a.btn {
   color: var(--muted);
   text-align: center;
 }
-.last-game {
-  margin: -2px 0 0;
-  padding-left: 2px;
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: #d9c9ff;
-}
-
 @media (max-width: 560px) {
   .stat-row {
     grid-template-columns: repeat(2, 1fr);

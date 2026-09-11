@@ -141,7 +141,7 @@ function PlayerGame({ game }: { game: ReturnType<typeof useGameSocket> }) {
   }, [q?.id, game.state]);
 
   return (
-    <div className="screen">
+    <div className="screen player-game">
       <FloatingReactions items={game.reactions} />
       {game.state === "ENDED" && myRank?.rank === 1 && <Confetti count={120} />}
       <SoundToggle />

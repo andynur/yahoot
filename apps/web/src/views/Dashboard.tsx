@@ -274,20 +274,21 @@ function QuizList({
       */}
       {quizzes && quizzes.length > 0 && (
         <div className="section-head">
-          <h2 className="section-title">
-            <span aria-hidden="true">📚</span> {t("dash.yourQuizzes")}
-            <span className="section-count">{quizzes.length}</span>
-          </h2>
+          <div className="section-heading">
+            <h2 className="section-title">
+              <span aria-hidden="true">📚</span> {t("dash.yourQuizzes")}
+              <span className="section-count">{quizzes.length}</span>
+            </h2>
+            {stats?.lastPlayed && (
+              <p className="section-last-game">
+                {t("stats.lastGame", { when: formatWhen(stats.lastPlayed) })}
+              </p>
+            )}
+          </div>
           <button className="btn green" onClick={() => navigate(hostPath.new)}>
             {t("dash.newQuiz")}
           </button>
         </div>
-      )}
-
-      {quizzes && quizzes.length > 0 && stats?.lastPlayed && (
-        <p className="last-game">
-          {t("stats.lastGame", { when: formatWhen(stats.lastPlayed) })}
-        </p>
       )}
 
       {quizzes && quizzes.length > 0 && (

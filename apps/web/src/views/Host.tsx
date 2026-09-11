@@ -12,6 +12,7 @@ import { Media } from "../components/Media";
 import { Podium } from "../components/Podium";
 import { ShareResult } from "../components/ShareResult";
 import { FloatingReactions } from "../components/Reactions";
+import { Footer } from "../components/Footer";
 import { Shape, SHAPE_NAMES } from "../components/Shape";
 import { SoundToggle } from "../components/SoundToggle";
 import { Timer } from "../components/Timer";
@@ -85,12 +86,15 @@ export function Host() {
 
   if (!token) {
     return (
-      <AuthForm
-        onAuthed={(t) => {
-          setToken(t);
-          setTok(t);
-        }}
-      />
+      <>
+        <AuthForm
+          onAuthed={(t) => {
+            setToken(t);
+            setTok(t);
+          }}
+        />
+        <Footer />
+      </>
     );
   }
 
