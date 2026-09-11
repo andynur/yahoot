@@ -4,6 +4,15 @@ import { API_BASE } from "./config";
 
 const TOKEN_KEY = "yahoot:token";
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export const getToken = (): string | null => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token: string | null): void => {
   if (token) localStorage.setItem(TOKEN_KEY, token);
@@ -14,6 +23,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getToken();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: "same-origin",
     headers: {
       "content-type": "application/json",
       ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -22,7 +32,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok)
-    throw new Error((body.error as string) ?? `request failed (${res.status})`);
+    throw new ApiError(
+      (body.error as string) ?? `request failed (${res.status})`,
+      res.status,
+    );
   return body as T;
 }
 
@@ -169,8 +182,70 @@ export interface ServerConfig {
   registrationEnabled: boolean;
 }
 
+export interface OpsSnapshot {
+  generatedAt: string;
+  process: {
+    uptimeSeconds: number;
+    rssBytes: number;
+    heapUsedBytes: number;
+    heapTotalBytes: number;
+    externalBytes: number;
+    cpuPercent: number;
+    cpuCores: number;
+  };
+  http: {
+    sinceStart: { requests: number; errors4xx: number; errors5xx: number };
+    lastFiveMinutes: {
+      requests: number;
+      errors4xx: number;
+      errors5xx: number;
+      averageMs: number;
+      p95Ms: number;
+    };
+    routes: Array<{
+      route: string;
+      requests: number;
+      errors: number;
+      averageMs: number;
+    }>;
+  };
+  websocket: {
+    active: number;
+    hosts: number;
+    players: number;
+    peak: number;
+    openedSinceStart: number;
+    closedSinceStart: number;
+    rejectedUpgrades: number;
+    invalidMessages: number;
+    outboundMessages: number;
+    outboundBytes: number;
+    closeCodes: Array<{ code: number; count: number }>;
+  };
+  errors: {
+    sinceStart: number;
+    lastFiveMinutes: number;
+    recent: Array<{ at: string; source: string; message: string }>;
+  };
+  games: {
+    active: Array<{
+      pin: string;
+      state: string;
+      players: number;
+      idleSeconds: number;
+    }>;
+  };
+}
+
 export const api = {
   config: () => request<ServerConfig>("/api/config"),
+  opsLogin: (password: string) =>
+    request<{ ok: true }>("/api/ops/login", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }),
+  opsLogout: () => request<{ ok: true }>("/api/ops/logout", { method: "POST" }),
+  opsMonitor: () => request<OpsSnapshot>("/api/ops/monitor"),
   register: (email: string, password: string) =>
     request<AuthResponse>("/api/auth/register", {
       method: "POST",

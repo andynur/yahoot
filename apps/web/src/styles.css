@@ -274,6 +274,154 @@ textarea.input {
   padding: 16px 28px;
 }
 
+/* Private operations dashboard ------------------------------------------ */
+
+.ops-screen {
+  max-width: 1120px;
+}
+.ops-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+}
+.ops-header .on-purple {
+  margin: 6px 0 0;
+}
+.ops-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ops-login {
+  margin: 52px auto 0;
+}
+.ops-login h2 {
+  font-size: clamp(1.35rem, 4vw, 1.8rem);
+}
+.ops-login .muted {
+  margin: 0;
+}
+.ops-login-error {
+  margin: 0;
+  color: #8f1328;
+  font-weight: 800;
+}
+.ops-stack {
+  display: grid;
+  gap: 16px;
+}
+.ops-updated {
+  margin: 0;
+  color: #eaddff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: right;
+}
+.ops-section {
+  display: grid;
+  gap: 16px;
+}
+.ops-section h2 {
+  font-size: clamp(1.15rem, 3vw, 1.5rem);
+}
+.ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.ops-metric {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f4f1f9;
+  display: grid;
+  gap: 3px;
+}
+.ops-metric > span,
+.ops-metric small {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.ops-metric strong {
+  color: var(--purple);
+  font-size: clamp(1.25rem, 4vw, 1.8rem);
+  font-weight: 900;
+}
+.ops-note,
+.ops-empty {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ops-table-wrap {
+  overflow-x: auto;
+}
+.ops-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.9rem;
+}
+.ops-table th,
+.ops-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #e3dfeb;
+}
+.ops-table th {
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ops-table code,
+.ops-errors code {
+  color: var(--purple);
+  font-weight: 800;
+}
+.ops-errors {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ops-errors li {
+  display: grid;
+  grid-template-columns: 78px minmax(130px, 0.45fr) minmax(0, 2fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px;
+  border-left: 4px solid var(--red);
+  background: #fff4f5;
+  font-size: 0.85rem;
+}
+.ops-errors time {
+  color: var(--muted);
+  font-weight: 700;
+}
+.ops-error {
+  display: grid;
+  gap: 5px;
+  color: #8f1328;
+  border-left: 6px solid var(--red);
+}
+
+@media (max-width: 560px) {
+  .ops-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .ops-updated {
+    text-align: left;
+  }
+  .ops-errors li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
 /* Pills / chips --------------------------------------------------------- */
 
 .pill {
@@ -2319,13 +2467,11 @@ a.btn {
   color: var(--muted);
   text-align: center;
 }
-/* Spans the row under the tiles rather than becoming a fifth column. */
-.stat-footnote {
-  grid-column: 1 / -1;
-  margin: 0;
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 700;
+.last-game {
+  margin: -2px 0 0;
+  padding-left: 2px;
+  font-size: 0.86rem;
+  font-weight: 800;
   color: #d9c9ff;
 }
 

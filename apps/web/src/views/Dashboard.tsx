@@ -120,11 +120,6 @@ function StatRow({ stats }: { stats: TeacherStats | null }) {
           <span className="stat-label">{t.label}</span>
         </div>
       ))}
-      {stats?.lastPlayed && (
-        <p className="stat-footnote">
-          {t("stats.lastGame", { when: formatWhen(stats.lastPlayed) })}
-        </p>
-      )}
     </section>
   );
 }
@@ -287,6 +282,12 @@ function QuizList({
             {t("dash.newQuiz")}
           </button>
         </div>
+      )}
+
+      {quizzes && quizzes.length > 0 && stats?.lastPlayed && (
+        <p className="last-game">
+          {t("stats.lastGame", { when: formatWhen(stats.lastPlayed) })}
+        </p>
       )}
 
       {quizzes && quizzes.length > 0 && (

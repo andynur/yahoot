@@ -272,6 +272,28 @@ const S = {
     en: "No games played yet. Host one and the report will show up here.",
     id: "Belum ada sesi. Tayangkan satu dan laporannya akan muncul di sini.",
   },
+  "rep.search": { en: "Search reports…", id: "Cari laporan…" },
+  "rep.searchLabel": {
+    en: "Search reports by quiz title or PIN",
+    id: "Cari laporan berdasarkan judul kuis atau PIN",
+  },
+  "rep.noMatch": {
+    en: "No report matches “{query}”.",
+    id: "Tidak ada laporan yang cocok dengan “{query}”.",
+  },
+  "rep.sort": { en: "Sort", id: "Urutkan" },
+  "rep.show": { en: "Show", id: "Tampil" },
+  "rep.sort.newest": { en: "Newest first", id: "Terbaru dulu" },
+  "rep.sort.oldest": { en: "Oldest first", id: "Terlama dulu" },
+  "rep.sort.most": { en: "Most players", id: "Pemain terbanyak" },
+  "rep.sort.fewest": { en: "Fewest players", id: "Pemain tersedikit" },
+  "rep.prev": { en: "← Prev", id: "← Sebelumnya" },
+  "rep.next": { en: "Next →", id: "Berikutnya →" },
+  "rep.range": {
+    en: "{from}–{to} of {total}",
+    id: "{from}–{to} dari {total}",
+  },
+  "rep.pagesLabel": { en: "Report list pages", id: "Halaman daftar laporan" },
   "rep.viewReport": { en: "View report", id: "Lihat laporan" },
   "rep.viewPodium": { en: "View podium", id: "Lihat podium" },
   "rep.nobodyFinished": {

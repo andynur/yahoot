@@ -5,11 +5,13 @@ import { Home } from "./views/Home";
 import { Host } from "./views/Host";
 import { Player } from "./views/Player";
 import { PublicResults } from "./views/PublicResults";
+import { OpsMonitor } from "./views/OpsMonitor";
 
 function View() {
   const path = usePath();
   if (path.startsWith("/host")) return <Host />;
   if (path.startsWith("/play") || path.startsWith("/join")) return <Player />;
+  if (path.startsWith("/ops")) return <OpsMonitor />;
   // Public, shareable result page — no auth, the token in the path is the key.
   if (path.startsWith("/r/")) return <PublicResults />;
   return <Home />;

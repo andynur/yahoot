@@ -1,10 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type SessionReport, type SessionSummary } from "../api";
 import { ShareResult } from "../components/ShareResult";
 import { hostPath, navigate } from "../router";
 import { downloadText, toCsv } from "../download";
 import { formatPin, formatWhen } from "../format";
 import { usePlural, useT } from "../i18n";
+
+type ReportSortKey = "newest" | "oldest" | "most" | "fewest";
+
+const REPORT_SORTS: Record<
+  ReportSortKey,
+  (a: SessionSummary, b: SessionSummary) => number
+> = {
+  newest: (a, b) => sessionWhen(b).localeCompare(sessionWhen(a)),
+  oldest: (a, b) => sessionWhen(a).localeCompare(sessionWhen(b)),
+  most: (a, b) => b.playerCount - a.playerCount,
+  fewest: (a, b) => a.playerCount - b.playerCount,
+};
+
+function sessionWhen(session: SessionSummary): string {
+  return session.endedAt ?? session.createdAt;
+}
 
 /**
  * Past games: which classes played, and which questions they struggled with.
@@ -24,8 +40,13 @@ export function Reports({
   const plural = usePlural();
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<ReportSortKey>("newest");
+  const [pageSize, setPageSize] = useState(5);
+  const [page, setPage] = useState(1);
 
   const load = useCallback(() => {
+    setError(null);
     api
       .listSessions()
       .then((r) => setSessions(r.sessions))
@@ -38,6 +59,22 @@ export function Reports({
   // publish or withdraw a podium, and a stale list would keep offering to share
   // something that is already shared.
   useEffect(load, [load, sessionId]);
+
+  const matched = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase();
+    const pin = query.replaceAll(" ", "");
+    const list = (sessions ?? []).filter(
+      (session) =>
+        !needle ||
+        session.quizTitle.toLocaleLowerCase().includes(needle) ||
+        session.pin.includes(pin),
+    );
+    return [...list].sort(REPORT_SORTS[sort]);
+  }, [query, sessions, sort]);
+
+  const pageCount = Math.max(1, Math.ceil(matched.length / pageSize));
+  const current = Math.min(page, pageCount);
+  const visible = matched.slice((current - 1) * pageSize, current * pageSize);
 
   if (sessionId) {
     return (
@@ -57,8 +94,59 @@ export function Reports({
       {error && <p className="notice warn">{error}</p>}
       {sessions?.length === 0 && <p className="on-purple">{t("rep.empty")}</p>}
 
+      {sessions && sessions.length > 0 && (
+        <div className="list-controls">
+          <input
+            className="input search"
+            type="search"
+            placeholder={t("rep.search")}
+            aria-label={t("rep.searchLabel")}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(1);
+            }}
+          />
+          <label className="control">
+            <span className="control-label">{t("rep.sort")}</span>
+            <select
+              className="input select"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as ReportSortKey);
+                setPage(1);
+              }}
+            >
+              <option value="newest">{t("rep.sort.newest")}</option>
+              <option value="oldest">{t("rep.sort.oldest")}</option>
+              <option value="most">{t("rep.sort.most")}</option>
+              <option value="fewest">{t("rep.sort.fewest")}</option>
+            </select>
+          </label>
+          <label className="control">
+            <span className="control-label">{t("rep.show")}</span>
+            <select
+              className="input select"
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {sessions && sessions.length > 0 && matched.length === 0 && (
+        <p className="on-purple">{t("rep.noMatch", { query: query.trim() })}</p>
+      )}
+
       <div className="quiz-list">
-        {sessions?.map((s) => (
+        {visible.map((s) => (
           <div key={s.id} className="quiz-row">
             <div className="quiz-row-main">
               <strong>{s.quizTitle}</strong>
@@ -121,6 +209,32 @@ export function Reports({
           </div>
         ))}
       </div>
+
+      {matched.length > pageSize && (
+        <nav className="pager" aria-label={t("rep.pagesLabel")}>
+          <button
+            className="btn ghost sm"
+            disabled={current <= 1}
+            onClick={() => setPage(current - 1)}
+          >
+            {t("rep.prev")}
+          </button>
+          <span className="pager-count">
+            {t("rep.range", {
+              from: (current - 1) * pageSize + 1,
+              to: Math.min(current * pageSize, matched.length),
+              total: matched.length,
+            })}
+          </span>
+          <button
+            className="btn ghost sm"
+            disabled={current >= pageCount}
+            onClick={() => setPage(current + 1)}
+          >
+            {t("rep.next")}
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
