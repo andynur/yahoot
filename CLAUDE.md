@@ -82,6 +82,12 @@ Write all Markdown, technical documentation, code comments, docblocks, commit
 messages, and pull request text in English. Indonesian is reserved for
 intentional user-facing localization and fixtures that verify localized behavior.
 
+## Shared work standards
+
+Use the [Karpathy coding guidelines](.agents/skills/karpathy-guidelines/SKILL.md) for code work and the [ASD-STE100 writing skill](.agents/skills/simplified-technical-english/SKILL.md) for technical documentation. For UI work, open the [Yahoot UI skill](.agents/skills/yahoot-ui/SKILL.md) and follow its Anti Slop references.
+
+For the Rust migration, read the [PRD](docs/rust-migration/PRD.md) and [task list](docs/rust-migration/TASKS.md). Apply the Bun-specific rules above to work on the Bun server.
+
 ## Deploying
 
 The container ships the backend **plus the committed `apps/web/dist` bundle**,

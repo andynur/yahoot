@@ -14,6 +14,12 @@ Keep changes focused and preserve unrelated worktree changes. Do not commit, pus
 - Deployment work: read `DEPLOY.md` and `deploy/README.md`.
 - Backend, realtime, game-flow, UI, and review tasks: use the matching `.agents/skills/` skill and load only its relevant references.
 
+Use the [Karpathy coding guidelines](.agents/skills/karpathy-guidelines/SKILL.md) when writing, reviewing, or refactoring code. State material assumptions, keep the change small, and verify the expected result. Resolve routine choices with repository evidence.
+
+Use the [ASD-STE100 writing skill](.agents/skills/simplified-technical-english/SKILL.md) for technical documentation. Apply the Anti Slop skills through [Yahoot UI](.agents/skills/yahoot-ui/SKILL.md) on UI tasks. Follow `DESIGN.md` for Yahoot's design and use the upstream skills as review guidance. See [skill sources](.agents/skills/UPSTREAM.md) for the versions in this repository.
+
+For Rust migration work, read the [PRD](docs/rust-migration/PRD.md) and [task list](docs/rust-migration/TASKS.md). The Bun server is the reference implementation during the migration.
+
 Inspect relevant code and adjacent tests before editing. Distinguish local checks from browser, database, load-test, and deployed verification.
 
 ## Development, Build, and Checks
