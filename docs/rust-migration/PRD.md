@@ -1,6 +1,6 @@
 # Yahoot Rust Backend Migration
 
-**Status** — Proposed. Implementation and release approval are pending.
+**Status** — Rust implementation and staging checks are complete. Production cutover awaits approval.
 
 The [task list](TASKS.md) defines the work order and the evidence for each step.
 
@@ -49,7 +49,7 @@ Keep hosting practical for a school that operates one server.
 - Use [protocol.ts](../../packages/shared/protocol.ts) as the wire reference.
   Keep message tags, required fields, null values, the time unit, and error
   responses. Preserve WebSocket size, idle, and backpressure behavior.
-- Keep [existing migrations](../../apps/server/db/migrations) and
+- Keep [existing migrations](../../apps/server-rust/migrations) and
   `_migrations` intact. Preserve identifiers, JSON fields, and defaults for
   older rows. Rehearse against copies of fresh and previously migrated data.
 - Capture answer time at server ingress. Keep `startsAt` and `deadline` in
@@ -75,9 +75,23 @@ Keep hosting practical for a school that operates one server.
 
 ## Baseline evidence
 
-On Bun commit `b06b3cb`, a local test used SQLite with 150 clients and four
-questions. The repository script reported `CLEAN` with 600 rejected answers.
-A temporary copy waited for `startsAt` and counted acknowledgements from
-before the send burst. It accepted 600 answers with no reported drops and a
-p95 acknowledgement time of 5 ms. Use this result as a smoke check. Collect
-the release baseline with the corrected harness from MIG-01.
+The old load test could pass with 600 rejected answers. MIG-01 fixed this
+check and recorded the Bun baseline below.
+
+The runs used Bun 1.4.4 on macOS arm64 over loopback. Each run used a fresh
+SQLite database and the four demo questions. Only the disposable fixtures
+used five-second answer windows. The load generator used 150 clients and
+`JITTER_MS=2000` in both runs.
+
+| Answer rate | Accepted | Ack p95 | Fan-out p95 | Close vs. deadline, p50 / max | Sampled server RSS | Max sampled CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| `1` | 600 / 600 | 5 ms | 4 ms | −2,995 / −2,947 ms | 109 MB | 12.2% |
+| `0.8` | 480 / 480 | 5 ms | 5 ms | +25 / +42 ms | 109 MB | 7.9% |
+
+Both runs had zero rejected answers, missing acknowledgements, or early
+disconnects. Each selected player received one result per question. Both runs
+verified the vote tally for each choice. A negative close offset shows early
+close after all players answered. The timer run closed after the deadline.
+
+For the release comparison, use the same host, fixture, and test parameters
+for Bun and Rust. Measure production latency on staging.

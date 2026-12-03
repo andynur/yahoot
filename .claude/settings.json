@@ -2,8 +2,8 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
     "allow": [
-      "Bash(bun:*)",
-      "Bash(bunx:*)",
+      "Bash(pnpm:*)",
+      "Bash(cargo:*)",
       "Bash(git:*)",
       "Read",
       "Edit",
@@ -21,12 +21,12 @@
     "PostToolUse": [
       {
         "matcher": "Edit|Write",
-        "hooks": [{ "type": "command", "command": "bun run format" }]
+        "hooks": [{ "type": "command", "command": "pnpm format" }]
       }
     ],
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "bun test" }]
+        "hooks": [{ "type": "command", "command": "pnpm test" }]
       }
     ]
   }

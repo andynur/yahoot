@@ -1,4 +1,4 @@
-import { expect, test, describe } from "bun:test";
+import { expect, test, describe } from "vitest";
 import { buildRecap, type CardInput } from "./shareCard";
 
 const base: CardInput = {

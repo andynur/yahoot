@@ -1,0 +1,3 @@
+[workspace]
+members = ["apps/server-rust"]
+resolver = "3"

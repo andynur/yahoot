@@ -24,9 +24,9 @@ Verify the changed path in a browser at a phone viewport and a projector/desktop
 Any change under `apps/web/src/` requires:
 
 ```bash
-bun run build:web
-bun run check:web
-bun test && bun run typecheck
+pnpm build:web
+pnpm check:web
+pnpm test && pnpm typecheck
 ```
 
 Include the regenerated `apps/web/dist/` in the change. Report browser verification separately from build/test results.

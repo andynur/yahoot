@@ -1,0 +1,222 @@
+Run directory: <repo>/target/mig10-load.vIZpRA
+<repo>/target/mig10-load.vIZpRA/fixture/legacy.db
+seeded teacher demo@example.com and quiz "Demo Quiz — General Knowledge" (b11600e3-ee53-4330-87a2-b0bf05e0fefa)
+0|0|0
+9c44966032575c588d7f65f932c0c5b4358769528d74de1d47e73e49ca69d732  <repo>/target/mig10-load.vIZpRA/fixture/legacy.db
+ef1955ae757c8b966c83248350331bd3a30f658ced11f387f8ebf05ab3368629  <repo>/target/mig10-load.vIZpRA/fixture/uploads/fixture.gif
+Run 1, bun, answer rate 1
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 911328
+connected 150/150 sockets in 18ms
+joined 150/150 players in 53ms
+
+Q1: fanout=3ms  ackSpread=2011ms  sendWindow=1993ms  tallied=150/150
+Q2: fanout=3ms  ackSpread=1999ms  sendWindow=1999ms  tallied=150/150
+Q3: fanout=4ms  ackSpread=1972ms  sendWindow=1972ms  tallied=150/150
+Q4: fanout=5ms  ackSpread=1995ms  sendWindow=1987ms  tallied=150/150
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=1
+==========================================================
+  label=answer round-trip (ms)  n=600  p50=2  p95=5  max=41
+  label=broadcast fan-out (ms)  n=4  p50=3  p95=5  max=5
+  label=ack spread, first→last (ms)  n=4  p50=1995  p95=2011  max=2011
+  label=close vs deadline (ms)  n=4  p50=-2976  p95=-2966  max=-2966
+  accepted=600  expected=600  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=110→126  peakCpuPct=15.3
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|600|600|0
+Run 1, rust, answer rate 1
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 220438
+connected 150/150 sockets in 16ms
+joined 150/150 players in 103ms
+
+Q1: fanout=2ms  ackSpread=2005ms  sendWindow=1994ms  tallied=150/150
+Q2: fanout=3ms  ackSpread=1984ms  sendWindow=1983ms  tallied=150/150
+Q3: fanout=4ms  ackSpread=2013ms  sendWindow=2003ms  tallied=150/150
+Q4: fanout=5ms  ackSpread=1986ms  sendWindow=1990ms  tallied=150/150
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=1
+==========================================================
+  label=answer round-trip (ms)  n=600  p50=1  p95=5  max=20
+  label=broadcast fan-out (ms)  n=4  p50=3  p95=5  max=5
+  label=ack spread, first→last (ms)  n=4  p50=1986  p95=2013  max=2013
+  label=close vs deadline (ms)  n=4  p50=-2986  p95=-2969  max=-2969
+  accepted=600  expected=600  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=76→99  peakCpuPct=7.1
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|600|600|0
+Run 1, rust, answer rate 0.8
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 209900
+connected 150/150 sockets in 15ms
+joined 150/150 players in 51ms
+
+Q1: fanout=1ms  ackSpread=1985ms  sendWindow=2001ms  tallied=120/120
+Q2: fanout=8ms  ackSpread=1962ms  sendWindow=1999ms  tallied=120/120
+Q3: fanout=4ms  ackSpread=1971ms  sendWindow=1994ms  tallied=120/120
+Q4: fanout=10ms  ackSpread=1984ms  sendWindow=1996ms  tallied=120/120
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=0.8
+==========================================================
+  label=answer round-trip (ms)  n=480  p50=1  p95=4  max=8
+  label=broadcast fan-out (ms)  n=4  p50=4  p95=10  max=10
+  label=ack spread, first→last (ms)  n=4  p50=1971  p95=1985  max=1985
+  label=close vs deadline (ms)  n=4  p50=17  p95=20  max=20
+  accepted=480  expected=480  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=76→99  peakCpuPct=4.4
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|480|480|0
+Run 1, bun, answer rate 0.8
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 592775
+connected 150/150 sockets in 17ms
+joined 150/150 players in 53ms
+
+Q1: fanout=2ms  ackSpread=1981ms  sendWindow=1990ms  tallied=120/120
+Q2: fanout=3ms  ackSpread=1965ms  sendWindow=1988ms  tallied=120/120
+Q3: fanout=5ms  ackSpread=1953ms  sendWindow=1979ms  tallied=120/120
+Q4: fanout=3ms  ackSpread=1989ms  sendWindow=2002ms  tallied=120/120
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=0.8
+==========================================================
+  label=answer round-trip (ms)  n=480  p50=1  p95=5  max=17
+  label=broadcast fan-out (ms)  n=4  p50=3  p95=5  max=5
+  label=ack spread, first→last (ms)  n=4  p50=1965  p95=1989  max=1989
+  label=close vs deadline (ms)  n=4  p50=22  p95=36  max=36
+  accepted=480  expected=480  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=109→124  peakCpuPct=8.4
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|480|480|0
+Run 2, rust, answer rate 1
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 178808
+connected 150/150 sockets in 15ms
+joined 150/150 players in 103ms
+
+Q1: fanout=2ms  ackSpread=2000ms  sendWindow=2001ms  tallied=150/150
+Q2: fanout=5ms  ackSpread=2013ms  sendWindow=1999ms  tallied=150/150
+Q3: fanout=4ms  ackSpread=1995ms  sendWindow=2001ms  tallied=150/150
+Q4: fanout=4ms  ackSpread=1998ms  sendWindow=1988ms  tallied=150/150
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=1
+==========================================================
+  label=answer round-trip (ms)  n=600  p50=1  p95=4  max=20
+  label=broadcast fan-out (ms)  n=4  p50=4  p95=5  max=5
+  label=ack spread, first→last (ms)  n=4  p50=1998  p95=2013  max=2013
+  label=close vs deadline (ms)  n=4  p50=-2985  p95=-2977  max=-2977
+  accepted=600  expected=600  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=76→99  peakCpuPct=8.9
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|600|600|0
+Run 2, bun, answer rate 1
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 717808
+connected 150/150 sockets in 16ms
+joined 150/150 players in 53ms
+
+Q1: fanout=2ms  ackSpread=2017ms  sendWindow=1998ms  tallied=150/150
+Q2: fanout=3ms  ackSpread=1972ms  sendWindow=1963ms  tallied=150/150
+Q3: fanout=3ms  ackSpread=1995ms  sendWindow=1989ms  tallied=150/150
+Q4: fanout=4ms  ackSpread=1967ms  sendWindow=1969ms  tallied=150/150
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=1
+==========================================================
+  label=answer round-trip (ms)  n=600  p50=1  p95=5  max=28
+  label=broadcast fan-out (ms)  n=4  p50=3  p95=4  max=4
+  label=ack spread, first→last (ms)  n=4  p50=1972  p95=2017  max=2017
+  label=close vs deadline (ms)  n=4  p50=-3015  p95=-2967  max=-2967
+  accepted=600  expected=600  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=110→126  peakCpuPct=9.5
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|600|600|0
+Run 2, bun, answer rate 0.8
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 907111
+connected 150/150 sockets in 16ms
+joined 150/150 players in 53ms
+
+Q1: fanout=2ms  ackSpread=1975ms  sendWindow=2001ms  tallied=120/120
+Q2: fanout=6ms  ackSpread=1908ms  sendWindow=1984ms  tallied=120/120
+Q3: fanout=5ms  ackSpread=1976ms  sendWindow=1980ms  tallied=120/120
+Q4: fanout=4ms  ackSpread=1936ms  sendWindow=1976ms  tallied=120/120
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=0.8
+==========================================================
+  label=answer round-trip (ms)  n=480  p50=2  p95=5  max=16
+  label=broadcast fan-out (ms)  n=4  p50=4  p95=6  max=6
+  label=ack spread, first→last (ms)  n=4  p50=1936  p95=1976  max=1976
+  label=close vs deadline (ms)  n=4  p50=31  p95=33  max=33
+  accepted=480  expected=480  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=109→125  peakCpuPct=7.9
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|480|480|0
+Run 2, rust, answer rate 0.8
+
+load test → http://127.0.0.1:34107  clients=150  jitter=2000ms
+
+quiz "Demo Quiz — General Knowledge" (4 questions), pin 288990
+connected 150/150 sockets in 15ms
+joined 150/150 players in 52ms
+
+Q1: fanout=1ms  ackSpread=1961ms  sendWindow=1987ms  tallied=120/120
+Q2: fanout=6ms  ackSpread=1968ms  sendWindow=2000ms  tallied=120/120
+Q3: fanout=3ms  ackSpread=1991ms  sendWindow=1998ms  tallied=120/120
+Q4: fanout=9ms  ackSpread=1967ms  sendWindow=1989ms  tallied=120/120
+
+==========================================================
+clients=150  questions=4  jitter=2000ms  answerRate=0.8
+==========================================================
+  label=answer round-trip (ms)  n=480  p50=1  p95=4  max=12
+  label=broadcast fan-out (ms)  n=4  p50=3  p95=9  max=9
+  label=ack spread, first→last (ms)  n=4  p50=1967  p95=1991  max=1991
+  label=close vs deadline (ms)  n=4  p50=16  p95=17  max=17
+  accepted=480  expected=480  rejected=0  errors=0  dropped=0  socketsClosedEarly=0
+  serverRssMb=76→99  peakCpuPct=5.5
+  failedAcknowledgements=0  failedScores=0  failedBroadcasts=0  scoredOncePerQuestion=OK
+
+CLEAN — all expected answers and results received
+
+Durable players|unique players|unique ranks|answers|unique answers|score mismatches: 150|150|150|480|480|0

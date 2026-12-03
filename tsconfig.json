@@ -6,5 +6,5 @@
       "@shared/*": ["packages/shared/*"]
     }
   },
-  "include": ["apps", "packages"]
+  "include": ["apps", "packages", "scripts", "vitest.config.ts"]
 }

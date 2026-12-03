@@ -1,25 +1,8 @@
 # Deploying without Docker
 
-The whole app is one Bun process reading one SQLite file. It does not need a
-container, an orchestrator, or a panel. This directory runs it directly under
-systemd, with Caddy in front for HTTPS.
-
-```
-Caddy (:443, auto-TLS)  ──►  bun apps/server/index.ts (:3020)  ──►  data/yahoot.db
-        systemd keeps the Bun process alive; journald keeps the logs
-```
-
-## Why this over Docker / Easypanel
-
-| | Docker + Easypanel | This |
-|---|---|---|
-| Idle RAM overhead | ~500–800 MB (dockerd + Traefik + panel) | ~5 MB (Caddy) |
-| Deploy | build image on the box, swap container | `git pull` + restart (~3 s) |
-| Fits the Rp 60k VPS | tight | comfortably, with room to spare |
-| Web dashboard | yes | add Beszel if you want one (below) |
-
-Both honour the same non-negotiables: **single process** (Bun's WS pub/sub is
-per-process), state in one SQLite file on disk, migrations on boot.
+Caddy terminates HTTPS and forwards HTTP and WebSocket requests to the Rust
+service on port 3020. systemd restarts the service and sends its JSON logs to
+journald. Run one instance per SQLite database.
 
 ## What it runs on
 
@@ -48,7 +31,7 @@ On a fresh Ubuntu 24.04 box:
 ssh ubuntu@YOUR_VPS 'sudo DOMAIN=your.domain bash -s' < deploy/setup.sh
 ```
 
-It creates the `yahoot` user, installs Bun + Caddy, clones the repo, generates
+It creates the `yahoot` user, installs Rustup and Caddy, clones the repo, generates
 `/srv/yahoot/.env` with a fresh `JWT_SECRET`, adds a 2 GB swapfile and a
 firewall, and starts the service. Then:
 
@@ -89,15 +72,16 @@ Login itself is throttled in-process — 10 failed attempts per address per 15
 minutes, then 429. fail2ban watches the journal, not this server's 401s, so
 without it `/api/auth/login` would take unlimited guesses over HTTPS.
 
-## GitHub auto-deploy
+## GitHub production deployment
 
 1. Make an SSH key for CI: `ssh-keygen -t ed25519 -f ci_key -N ""`
 2. Add the **public** half to the box:
    `ssh-copy-id -i ci_key.pub yahoot@YOUR_VPS` (or paste into `~yahoot/.ssh/authorized_keys`)
 3. In the GitHub repo → Settings → Secrets → Actions, add:
    `SSH_HOST`, `SSH_USER=yahoot`, `SSH_KEY` (the **private** `ci_key`)
-4. Push to `main`. [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)
-   SSHes in and runs [`deploy.sh`](deploy.sh).
+4. After production approval, run the
+   [deploy workflow](../.github/workflows/deploy.yml) manually. It connects
+   over SSH and runs [`deploy.sh`](deploy.sh).
 
 No build in CI — the frontend bundle is committed, so `git pull` carries it.
 Still run `./scripts/release.sh` locally when the **UI** changed, so the fresh
@@ -118,7 +102,7 @@ Still run `./scripts/release.sh` locally when the **UI** changed, so the fresh
 ### Private operations page
 
 `https://your-domain/ops` is a read-only application dashboard, separate from
-teacher access. It shows Bun memory/CPU, API traffic, active games, WebSocket
+teacher access. It shows process memory and CPU, API traffic, active games, WebSocket
 connections and close codes, plus a bounded recent-error list. It refreshes
 every 10 seconds and intentionally keeps only a 15-minute in-memory window;
 it is not a replacement for host history or alerts.
@@ -133,7 +117,7 @@ sudo cat /etc/caddy/yahoot-ops-password
 Enter that password once in the `/ops` page's regular sign-in form. Yahoot
 stores only a 12-hour, signed, HttpOnly, `Secure`, `SameSite=Strict` session
 cookie in the browser; it does not put a credential in the URL or use a browser
-Basic Auth dialog. The Bun process is bound to `127.0.0.1` in production. Do
+Basic Auth dialog. The Rust process is bound to `127.0.0.1` in production. Do
 not expose port 3020 in a firewall rule.
 
 For outage and dependency alerts, create an external HTTPS monitor against
@@ -161,8 +145,64 @@ One file. A daily cron on the VPS:
 
 ```bash
 ssh yahoot@YOUR_VPS
-cd /srv/yahoot && git reset --hard <good-sha> && bun install --frozen-lockfile --production && sudo systemctl restart yahoot
+cd /srv/yahoot && git switch --detach <good-sha>
+cargo build --locked --release
+install -m 0755 target/release/yahoot-server bin/yahoot-server.new
+mv bin/yahoot-server.new bin/yahoot-server
+sudo systemctl restart yahoot
 ```
 
 Migrations are forward-only — a rollback that crosses a schema change needs the
 matching DB backup restored alongside.
+
+## Rust staging
+
+Run one Rust process on a separate staging host or on port `3021`. Give it a
+disposable database and uploads. Keep the existing production deployment in service.
+
+### Build the Linux package
+
+From the repository root, select the platform of the staging server. The
+examples use Linux arm64. Use `linux/amd64` for an x86-64 server.
+
+```sh
+docker build --platform linux/arm64 -f Dockerfile --target binary \
+  --output type=local,dest=target/yahoot-linux-arm64 .
+docker build --platform linux/arm64 -f Dockerfile -t yahoot-rust:staging .
+```
+
+The package contains the executable `yahoot-server` and the committed bundle
+in `web/`. The executable uses glibc from Debian Bookworm at build time.
+Use Debian Bookworm or a compatible Linux distribution. SQLite and libwebp
+are linked into the executable. The runtime image includes curl for its
+`/api/health` check. It runs as UID and GID `10001`, so writable mounts at
+`/data` and `/uploads` must give that identity access.
+
+### Run the staging unit
+
+1. Copy both package entries into `/srv/yahoot-rust-staging/`. Keep that
+   directory root-owned and readable by the service.
+2. Create `/etc/yahoot-rust-staging.env` with mode `0600` and root ownership.
+   Set `JWT_SECRET` to a staging secret and `WEB_ORIGIN` to the staging HTTPS
+   origin. Set `OPS_PASSWORD_HASH` to a bcrypt or Argon2 hash. Use single
+   quotes around the hash in the systemd environment file.
+3. Install `yahoot-rust-staging.service` in `/etc/systemd/system/`. Run
+   `sudo systemctl daemon-reload`. Run
+   `sudo systemctl start yahoot-rust-staging`.
+4. Check `curl -fsS http://127.0.0.1:3021/api/health`. Expect HTTP 200 and
+   `"ok":true`. Check `sudo journalctl -u yahoot-rust-staging -o cat` for a
+   JSON event with `"event":"server_listening"`.
+5. Configure Caddy on the staging hostname to reverse proxy to
+   `127.0.0.1:3021`. Open `/ops` over HTTPS and sign in with the staging
+   operations password. The cookie is scoped to `/api/ops` and expires after
+   12 hours.
+6. Run `sudo systemctl restart yahoot-rust-staging`. Check health again.
+   Check the journal for `server_stopping`, `server_stopped`, and a new
+   `server_listening` event.
+
+The unit creates its own state directory under `/var/lib/yahoot-rust-staging`.
+The service creates `data/yahoot.db` and `uploads/` on first start. Use only
+disposable copies when rehearsing with existing data. Keep the unit's
+`DATABASE_PATH` and `UPLOAD_DIR` separate from the production paths.
+
+The Rust dashboard reports process CPU and RSS. Runtime-specific heap and external memory fields return zero.

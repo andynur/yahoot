@@ -1,0 +1,26 @@
+[Unit]
+Description=Yahoot Rust staging server
+After=network.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+WorkingDirectory=/srv/yahoot-rust-staging
+EnvironmentFile=/etc/yahoot-rust-staging.env
+Environment=NODE_ENV=production BIND_HOST=127.0.0.1 PORT=3021 ALLOW_REGISTRATION=0
+Environment=WEB_DIST=/srv/yahoot-rust-staging/web
+Environment=DATABASE_PATH=/var/lib/yahoot-rust-staging/data/yahoot.db
+Environment=UPLOAD_DIR=/var/lib/yahoot-rust-staging/uploads
+StateDirectory=yahoot-rust-staging
+StateDirectoryMode=0700
+ExecStart=/srv/yahoot-rust-staging/yahoot-server
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

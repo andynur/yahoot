@@ -1,10 +1,10 @@
 /**
  * Where the browser reaches the API / WebSocket server.
  *
- * Production: the Bun server serves the page, `/api`, `/uploads` and `/ws` from
+ * Production: the Rust server serves the page, `/api`, `/uploads` and `/ws` from
  * one origin, so everything is same-origin and the port must NOT be guessed —
  * behind HTTPS the page is on :443 and any hard-coded port breaks it. The
- * production build bakes in `YAHOOT_SAME_ORIGIN` (see apps/web/build.ts).
+ * production build bakes in `YAHOOT_SAME_ORIGIN` (see apps/web/vite.config.ts).
  *
  * Dev: the web dev server and the API run on different ports, so fall back to
  * the API port on the same host. That also makes a classroom LAN work with no
@@ -24,7 +24,7 @@ declare const YAHOOT_SAME_ORIGIN: boolean | undefined;
 
 const DEV_SERVER_PORT = 3020;
 
-/** True in a production build; false under `bun dev`. */
+/** True in a production build; false under `pnpm dev`. */
 export const SAME_ORIGIN =
   typeof YAHOOT_SAME_ORIGIN !== "undefined" && YAHOOT_SAME_ORIGIN === true;
 

@@ -187,7 +187,7 @@ export function OpsMonitor() {
           </p>
 
           <section className="panel ops-section" aria-labelledby="ops-process">
-            <h2 id="ops-process">Bun process</h2>
+            <h2 id="ops-process">Server process</h2>
             <div className="ops-metrics">
               <Metric
                 label="CPU host share"

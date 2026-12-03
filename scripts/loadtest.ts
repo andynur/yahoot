@@ -1,10 +1,11 @@
+import { execFileSync } from "node:child_process";
 /**
  * Burst load test — the thundering herd of a real classroom.
  *
- *   bun scripts/loadtest.ts                      # 120 clients, localhost
- *   CLIENTS=150 bun scripts/loadtest.ts
- *   JITTER_MS=500 CLIENTS=200 bun scripts/loadtest.ts
- *   TARGET=wss://quiz.example.com bun scripts/loadtest.ts   # against a deploy
+ *   pnpm loadtest                      # 120 clients, localhost
+ *   CLIENTS=150 pnpm loadtest
+ *   JITTER_MS=500 CLIENTS=200 pnpm loadtest
+ *   TARGET=wss://quiz.example.com pnpm loadtest   # against a deploy
  *
  * Three tabs tell you nothing about 100 phones answering in the same two
  * seconds. This opens N real WebSockets, has every one of them answer inside a
@@ -14,6 +15,13 @@
  * Keep this script after deploy — run it again against the live wss:// endpoint,
  * because TLS + internet latency behave nothing like loopback.
  */
+
+import type { ServerToClient } from "@shared/protocol";
+import {
+  checkPlayerRound,
+  newPlayerRound,
+  type PlayerRound,
+} from "./loadtest-round";
 
 const CLIENTS = Number(process.env.CLIENTS ?? 120);
 const JITTER_MS = Number(process.env.JITTER_MS ?? 2000);
@@ -25,6 +33,7 @@ const JITTER_MS = Number(process.env.JITTER_MS ?? 2000);
 const ANSWER_RATE = Number(process.env.ANSWER_RATE ?? 1);
 const EMAIL = process.env.TEACHER_EMAIL ?? "demo@example.com";
 const PASSWORD = process.env.TEACHER_PASSWORD ?? "demo1234";
+const QUIZ_ID = process.env.QUIZ_ID;
 
 /** TARGET may be http(s):// or ws(s):// — both forms are accepted. */
 const RAW_TARGET =
@@ -33,6 +42,18 @@ const API = RAW_TARGET.replace(/^ws/, "http").replace(/\/$/, "");
 const WS = API.replace(/^http/, "ws");
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function waitUntil(
+  check: () => boolean,
+  timeoutMs: number,
+): Promise<boolean> {
+  const end = performance.now() + timeoutMs;
+  while (!check()) {
+    if (performance.now() >= end) return false;
+    await sleep(5);
+  }
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // stats helpers
@@ -81,26 +102,32 @@ function table(rows: Array<Record<string, unknown>>) {
  * nothing to do with the app. A wrong number is worse than no number, so an
  * unrecognised process reports "n/a" instead.
  */
+function systemOutput(executable: string, args: string[]) {
+  try {
+    return execFileSync(executable, args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
 async function serverPid(): Promise<number | null> {
   if (!API.includes("localhost") && !API.includes("127.0.0.1")) return null;
   const port = new URL(API).port || "80";
-  const out = await Bun.$`lsof -ti tcp:${port} -sTCP:LISTEN`
-    .nothrow()
-    .quiet()
-    .text();
-  const pid = Number(out.trim().split("\n")[0]);
-  if (!Number.isFinite(pid) || pid <= 0) return null;
-
-  const command = (
-    await Bun.$`ps -o command= -p ${pid}`.nothrow().quiet().text()
-  ).trim();
-  const isOurServer = command.includes("bun") && command.includes("index.ts");
-  return isOurServer ? pid : null;
+  const pid = Number(
+    systemOutput("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"]).split("\n")[0],
+  );
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  const command = systemOutput("ps", ["-o", "command=", "-p", String(pid)]);
+  return /(?:^|\/)yahoot-server(?:\s|$)/.test(command) ? pid : null;
 }
 
 async function sampleRss(pid: number): Promise<{ rssMb: number; cpu: number }> {
-  const out = await Bun.$`ps -o rss=,%cpu= -p ${pid}`.nothrow().quiet().text();
-  const [rss, cpu] = out.trim().split(/\s+/).map(Number);
+  const [rss, cpu] = systemOutput("ps", ["-o", "rss=,%cpu=", "-p", String(pid)])
+    .split(/\s+/)
+    .map(Number);
   return { rssMb: Math.round((rss ?? 0) / 1024), cpu: cpu ?? 0 };
 }
 
@@ -112,21 +139,20 @@ interface Client {
   i: number;
   ws: WebSocket;
   playerId: string | null;
-  /** epoch-ms this client received the current QUESTION_SHOWN */
-  shownAt: number;
-  /** epoch-ms this client sent its answer */
-  sentAt: number;
-  /** epoch-ms this client's ack for the current question arrived */
-  ackAt: number;
+  rounds: Map<string, PlayerRound>;
   rtts: number[];
-  accepted: number;
-  rejected: number;
-  /** ANSWER_RESULT frames — must be exactly one per question answered */
-  results: number;
-  /** QUESTION_CLOSED frames — must be exactly one per question */
-  closes: number;
+  ended: number;
   errors: number;
   closedEarly: boolean;
+}
+
+function playerRound(client: Client, questionId: string): PlayerRound {
+  let round = client.rounds.get(questionId);
+  if (!round) {
+    round = newPlayerRound();
+    client.rounds.set(questionId, round);
+  }
+  return round;
 }
 
 function openSocket(url: string): Promise<WebSocket> {
@@ -148,6 +174,20 @@ function openSocket(url: string): Promise<WebSocket> {
 // main
 // ---------------------------------------------------------------------------
 
+if (
+  !Number.isSafeInteger(CLIENTS) ||
+  CLIENTS < 1 ||
+  !Number.isFinite(ANSWER_RATE) ||
+  ANSWER_RATE < 0 ||
+  ANSWER_RATE > 1 ||
+  !Number.isFinite(JITTER_MS) ||
+  JITTER_MS < 0
+) {
+  throw new Error(
+    "Set CLIENTS to a positive integer, ANSWER_RATE to 0–1, and JITTER_MS to a nonnegative number.",
+  );
+}
+
 console.log(
   `\nload test → ${API}  clients=${CLIENTS}  jitter=${JITTER_MS}ms\n`,
 );
@@ -159,7 +199,7 @@ const loginRes = await fetch(`${API}/api/auth/login`, {
   body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
 });
 if (!loginRes.ok) {
-  console.error(`login failed (${loginRes.status}) — run: bun run db:seed`);
+  console.error(`login failed (${loginRes.status}) — run: pnpm db:seed`);
   process.exit(1);
 }
 const { token } = await loginRes.json();
@@ -168,35 +208,52 @@ const auth = {
   authorization: `Bearer ${token}`,
 };
 
-const { quizzes } = await (
-  await fetch(`${API}/api/quizzes`, { headers: auth })
-).json();
-const quiz =
-  quizzes.find((q: any) => q.title.startsWith("Demo Quiz")) ?? quizzes[0];
-if (!quiz) {
-  console.error("no quiz to play — run: bun run db:seed");
-  process.exit(1);
+let quizId = QUIZ_ID;
+let quizDescription = QUIZ_ID;
+let totalQuestions: number | undefined;
+if (!quizId) {
+  const { quizzes } = await (
+    await fetch(`${API}/api/quizzes`, { headers: auth })
+  ).json();
+  const quiz =
+    quizzes.find((q: any) => q.title.startsWith("Demo Quiz")) ?? quizzes[0];
+  if (!quiz) {
+    console.error("no quiz to play — run: pnpm db:seed");
+    process.exit(1);
+  }
+  quizId = quiz.id;
+  totalQuestions = quiz.question_count;
+  if (!Number.isSafeInteger(totalQuestions) || (totalQuestions ?? 0) < 1) {
+    throw new Error("The quiz needs at least one question.");
+  }
+  quizDescription = `"${quiz.title}" (${quiz.question_count} questions)`;
 }
 
-const game = await (
-  await fetch(`${API}/api/games`, {
-    method: "POST",
-    headers: auth,
-    body: JSON.stringify({ quizId: quiz.id }),
-  })
-).json();
-const pin: string = game.pin;
-console.log(
-  `quiz "${quiz.title}" (${quiz.question_count} questions), pin ${pin}`,
-);
+const gameResponse = await fetch(`${API}/api/games`, {
+  method: "POST",
+  headers: auth,
+  body: JSON.stringify({ quizId }),
+});
+if (!gameResponse.ok)
+  throw new Error(`game creation failed (${gameResponse.status})`);
+const { pin } = (await gameResponse.json()) as { pin: string };
+console.log(`quiz ${quizDescription}, pin ${pin}`);
 
 const pid = await serverPid();
 const baselineRss = pid ? (await sampleRss(pid)).rssMb : 0;
 
 // 2. host socket drives the game
-const hostMsgs: any[] = [];
+const hostMsgs: { message: ServerToClient; at: number }[] = [];
+let hostClosed = false;
 const host = await openSocket(`${WS}/ws?pin=${pin}&role=host&token=${token}`);
-host.onmessage = (e) => hostMsgs.push(JSON.parse(String(e.data)));
+host.onclose = () => {
+  hostClosed = true;
+};
+host.onmessage = (e) =>
+  hostMsgs.push({
+    message: JSON.parse(String(e.data)) as ServerToClient,
+    at: Date.now(),
+  });
 
 // 3. connect the herd
 const clients: Client[] = [];
@@ -211,14 +268,9 @@ await Promise.all(
         i,
         ws,
         playerId: null,
-        shownAt: 0,
-        sentAt: 0,
-        ackAt: 0,
+        rounds: new Map(),
         rtts: [],
-        accepted: 0,
-        rejected: 0,
-        results: 0,
-        closes: 0,
+        ended: 0,
         errors: 0,
         closedEarly: false,
       };
@@ -226,30 +278,35 @@ await Promise.all(
         c.closedEarly = true;
       };
       ws.onmessage = (e) => {
-        const m = JSON.parse(String(e.data));
+        const m = JSON.parse(String(e.data)) as ServerToClient;
         switch (m.type) {
           case "STATE_SNAPSHOT":
             if (m.you) c.playerId = m.you.playerId;
             break;
-          case "QUESTION_SHOWN":
-            c.shownAt = Date.now();
-            c.sentAt = 0;
+          case "QUESTION_SHOWN": {
+            const round = playerRound(c, m.question.id);
+            if (round.shown++ === 0) round.shownAt = Date.now();
             break;
+          }
           case "ANSWER_ACCEPTED":
-            c.accepted++;
-            c.ackAt = Date.now();
-            if (c.sentAt) c.rtts.push(c.ackAt - c.sentAt);
+          case "ANSWER_REJECTED": {
+            const round = playerRound(c, m.questionId);
+            if (m.type === "ANSWER_ACCEPTED") round.accepted++;
+            else round.rejected++;
+            if (round.ackAt === 0) {
+              round.ackAt = Date.now();
+              if (round.sentAt) c.rtts.push(round.ackAt - round.sentAt);
+            }
             break;
-          case "ANSWER_REJECTED":
-            c.rejected++;
-            c.ackAt = Date.now();
-            if (c.sentAt) c.rtts.push(c.ackAt - c.sentAt);
-            break;
+          }
           case "ANSWER_RESULT":
-            c.results++;
+            playerRound(c, m.questionId).results++;
             break;
           case "QUESTION_CLOSED":
-            c.closes++;
+            playerRound(c, m.questionId).closes++;
+            break;
+          case "GAME_ENDED":
+            c.ended++;
             break;
           case "ERROR":
             c.errors++;
@@ -263,6 +320,7 @@ await Promise.all(
   }),
 );
 
+clients.sort((a, b) => a.i - b.i);
 const connectMs = Date.now() - connectStart;
 console.log(
   `connected ${clients.length}/${CLIENTS} sockets in ${connectMs}ms` +
@@ -284,182 +342,260 @@ console.log(
   `joined ${joined}/${clients.length} players in ${Date.now() - joinStart}ms\n`,
 );
 
-if (joined === 0) {
-  console.error("nobody joined — is the game still in LOBBY?");
-  process.exit(1);
+if (joined !== CLIENTS) {
+  throw new Error(`Expected ${CLIENTS} joined players, got ${joined}.`);
 }
 
-// 5. play every question
-const totalQuestions: number = quiz.question_count;
+// 5. Play every question. Keep observations until the game ends so a late
+// duplicate cannot be counted against the next question or escape the verdict.
+const answerCount =
+  ANSWER_RATE === 1
+    ? clients.length
+    : Math.min(clients.length - 1, Math.ceil(clients.length * ANSWER_RATE));
+const answering = clients.slice(0, answerCount);
+const selected = new Set(answering);
+const questionIds = new Set<string>();
 const fanout: number[] = [];
 const ingest: number[] = [];
 const closeAccuracy: number[] = [];
+const issues: string[] = [];
 let peakRss = baselineRss;
 let peakCpu = 0;
 
-for (let qi = 0; qi < totalQuestions; qi++) {
-  for (const c of clients) {
-    c.shownAt = 0;
-    c.ackAt = 0;
-  }
-  hostMsgs.length = 0;
-
+for (let qi = 0; qi < (totalQuestions ?? 1); qi++) {
   const openedAt = Date.now();
   host.send(JSON.stringify({ type: "HOST_START_QUESTION", pin }));
 
-  // wait until every client has QUESTION_SHOWN (or we give up)
-  for (let i = 0; i < 200 && clients.some((c) => !c.shownAt); i++)
-    await sleep(10);
-  const got = clients.filter((c) => c.shownAt);
-  const lastShown = Math.max(...got.map((c) => c.shownAt));
-  fanout.push(lastShown - openedAt);
+  const shownEvents = () =>
+    hostMsgs.flatMap(({ message }) =>
+      message.type === "QUESTION_SHOWN" && message.question.index === qi
+        ? [message.question]
+        : [],
+    );
+  if (!(await waitUntil(() => shownEvents().length > 0, 2000))) {
+    throw new Error(`Host did not receive question ${qi + 1}.`);
+  }
+  const question = shownEvents()[0]!;
+  if (
+    !Number.isSafeInteger(question.total) ||
+    question.total < 1 ||
+    (totalQuestions !== undefined && question.total !== totalQuestions)
+  ) {
+    throw new Error(`Invalid question total for question ${qi + 1}.`);
+  }
+  totalQuestions = question.total;
+  if (
+    questionIds.has(question.id) ||
+    !Number.isFinite(question.startsAt) ||
+    !Number.isFinite(question.deadline) ||
+    question.startsAt >= question.deadline
+  ) {
+    throw new Error(
+      `Invalid question ID or answer window for question ${qi + 1}.`,
+    );
+  }
+  questionIds.add(question.id);
+  const rounds = clients.map((client) => playerRound(client, question.id));
+  if (
+    !(await waitUntil(() => rounds.every((round) => round.shown > 0), 2000))
+  ) {
+    throw new Error(`Some players did not receive question ${qi + 1}.`);
+  }
+  fanout.push(Math.max(...rounds.map((round) => round.shownAt)) - openedAt);
 
-  const shown = hostMsgs.find((m) => m.type === "QUESTION_SHOWN");
-  const questionId = shown?.question?.id;
-  const choiceCount = shown?.question?.choices?.length ?? 4;
-  const deadline = shown?.question?.deadline ?? 0;
-
-  // every client answers inside the jitter window — the burst
-  const answering = got.filter(
-    (_, idx) => idx < Math.ceil(got.length * ANSWER_RATE),
+  const answerRounds = answering.map((client) =>
+    playerRound(client, question.id),
   );
+  const expectedTally: number[] = question.choices.map(() => 0);
+  await sleep(Math.max(0, question.startsAt - Date.now()));
   const firstSend = Date.now();
+  if (answerCount > 0 && firstSend + JITTER_MS >= question.deadline) {
+    throw new Error(
+      `The answer window for question ${qi + 1} is too short for JITTER_MS=${JITTER_MS}.`,
+    );
+  }
   await Promise.all(
-    answering.map(async (c) => {
+    answering.map(async (client, index) => {
+      const choiceIndex = client.i % expectedTally.length;
+      expectedTally[choiceIndex] = (expectedTally[choiceIndex] ?? 0) + 1;
       await sleep(Math.random() * JITTER_MS);
-      c.sentAt = Date.now();
-      c.ws.send(
+      answerRounds[index]!.sentAt = Date.now();
+      client.ws.send(
         JSON.stringify({
           type: "PLAYER_ANSWER",
-          questionId,
-          choiceIndex: c.i % choiceCount,
+          questionId: question.id,
+          choiceIndex,
         }),
       );
     }),
   );
-
   const sendWindow = Date.now() - firstSend;
 
-  // wait for the acks, then measure ingest from the acks themselves — timing it
-  // around this loop would fold the poll interval into the number.
-  const before = got.reduce((n, c) => n + c.accepted + c.rejected, 0);
-  for (let i = 0; i < 600; i++) {
-    const now = got.reduce((n, c) => n + c.accepted + c.rejected, 0);
-    if (now - before >= answering.length) break;
-    await sleep(5);
-  }
-  const acks = answering.map((c) => c.ackAt).filter(Boolean);
-  ingest.push(acks.length ? Math.max(...acks) - Math.min(...acks) : 0);
+  await waitUntil(() => answerRounds.every((round) => round.ackAt > 0), 3000);
+  const acks = answerRounds.map((round) => round.ackAt).filter(Boolean);
+  if (acks.length) ingest.push(Math.max(...acks) - Math.min(...acks));
 
-  // sample resources right after the burst (spawning ps is slow — never inside
-  // a timed section)
   if (pid) {
     const s = await sampleRss(pid);
     peakRss = Math.max(peakRss, s.rssMb);
     peakCpu = Math.max(peakCpu, s.cpu);
   }
 
-  // Let the question close. With ANSWER_RATE < 1 the early-close never fires, so
-  // this must outlast the question's own time limit — derive the wait from the
-  // server's deadline rather than guessing.
-  const closeBudgetMs = (deadline ? deadline - Date.now() : 20_000) + 5_000;
-  for (let i = 0; i < Math.ceil(closeBudgetMs / 25); i++) {
-    if (hostMsgs.some((m) => m.type === "QUESTION_CLOSED")) break;
-    await sleep(25);
+  const hostClose = () =>
+    hostMsgs.find(
+      ({ message }) =>
+        message.type === "QUESTION_CLOSED" &&
+        message.questionId === question.id,
+    );
+  const closeBudgetMs = Math.max(0, question.deadline - Date.now()) + 5000;
+  if (!(await waitUntil(() => hostClose() !== undefined, closeBudgetMs))) {
+    throw new Error(`Host did not receive the reveal for question ${qi + 1}.`);
   }
-  const closedAt = Date.now();
-  if (deadline) closeAccuracy.push(closedAt - deadline);
-
-  const closed = hostMsgs.find((m) => m.type === "QUESTION_CLOSED");
-  const counted =
-    closed?.tally?.reduce((a: number, b: number) => a + b, 0) ?? 0;
+  const closed = hostClose()!;
+  const closedAt = closed.at;
+  const closeDelta = closedAt - question.deadline;
+  closeAccuracy.push(closeDelta);
+  if (ANSWER_RATE < 1 && closeDelta < 0) {
+    issues.push(
+      `Question ${qi + 1} closed before its deadline in the timer run.`,
+    );
+  }
+  const tally =
+    closed.message.type === "QUESTION_CLOSED" ? closed.message.tally : [];
+  if (
+    tally.length !== expectedTally.length ||
+    tally.some((votes, index) => votes !== expectedTally[index])
+  ) {
+    issues.push(
+      `Question ${qi + 1} tally does not match the submitted choices.`,
+    );
+  }
+  await waitUntil(
+    () =>
+      rounds.every((round) => round.closes > 0) &&
+      answerRounds.every((round) => round.results > 0),
+    3000,
+  );
+  const counted = tally.reduce((sum, votes) => sum + votes, 0);
   console.log(
-    `Q${qi + 1}: fanout=${fanout[qi]}ms  ackSpread=${ingest[qi]}ms  sendWindow=${sendWindow}ms  tallied=${counted}/${answering.length}`,
+    `Q${qi + 1}: fanout=${fanout[qi]}ms  ackSpread=${acks.length ? ingest.at(-1) : "n/a"}ms  sendWindow=${sendWindow}ms  tallied=${counted}/${answerCount}`,
   );
 
-  host.send(JSON.stringify({ type: "HOST_NEXT", pin })); // -> LEADERBOARD
-  await sleep(250);
+  host.send(JSON.stringify({ type: "HOST_NEXT", pin }));
+  if (
+    !(await waitUntil(
+      () =>
+        hostMsgs.filter(({ message }) => message.type === "LEADERBOARD")
+          .length > qi,
+      3000,
+    ))
+  ) {
+    throw new Error(
+      `Host did not receive the leaderboard for question ${qi + 1}.`,
+    );
+  }
 }
 
-// 6. finish
+// 6. Finish and verify the complete conversation before reporting success.
 host.send(JSON.stringify({ type: "HOST_NEXT", pin }));
-await sleep(800);
+await waitUntil(
+  () =>
+    hostMsgs.some(({ message }) => message.type === "GAME_ENDED") &&
+    clients.every((client) => client.ended > 0),
+  3000,
+);
 
-// ---------------------------------------------------------------------------
-// report
-// ---------------------------------------------------------------------------
+let accepted = 0;
+let rejected = 0;
+let dropped = 0;
+let failedAcknowledgements = 0;
+let failedScores = 0;
+let failedBroadcasts = 0;
+for (const client of clients) {
+  for (const id of questionIds) {
+    const round = playerRound(client, id);
+    const shouldAnswer = selected.has(client);
+    const check = checkPlayerRound(round, shouldAnswer);
+    accepted += round.accepted;
+    rejected += round.rejected;
+    if (shouldAnswer && round.ackAt === 0) dropped++;
+    if (!check.acknowledgement) failedAcknowledgements++;
+    if (!check.scoring) failedScores++;
+    if (!check.shown || !check.close) failedBroadcasts++;
+  }
+  if (client.rounds.size !== questionIds.size || client.ended !== 1)
+    failedBroadcasts++;
+}
+for (const id of questionIds) {
+  const shown = hostMsgs.filter(
+    ({ message }) =>
+      message.type === "QUESTION_SHOWN" && message.question.id === id,
+  );
+  const closed = hostMsgs.filter(
+    ({ message }) =>
+      message.type === "QUESTION_CLOSED" && message.questionId === id,
+  );
+  if (shown.length !== 1 || closed.length !== 1) failedBroadcasts++;
+}
+if (totalQuestions === undefined)
+  throw new Error("The host received no questions.");
 
-const allRtts = clients.flatMap((c) => c.rtts);
-const accepted = clients.reduce((n, c) => n + c.accepted, 0);
-const rejected = clients.reduce((n, c) => n + c.rejected, 0);
-const errors = clients.reduce((n, c) => n + c.errors, 0);
-const expected = Math.ceil(clients.length * ANSWER_RATE) * totalQuestions;
-const dropped = expected - (accepted + rejected);
-const droppedSockets = clients.filter((c) => c.closedEarly).length;
+if (
+  hostMsgs.filter(({ message }) => message.type === "LEADERBOARD").length !==
+    totalQuestions ||
+  hostMsgs.filter(({ message }) => message.type === "GAME_ENDED").length !== 1
+) {
+  failedBroadcasts++;
+}
+
+const errors =
+  clients.reduce((n, c) => n + c.errors, 0) +
+  hostMsgs.filter(({ message }) => message.type === "ERROR").length;
+const droppedSockets =
+  clients.filter((c) => c.closedEarly).length + Number(hostClosed);
 
 console.log(`\n${"=".repeat(58)}`);
 console.log(
-  `clients=${clients.length}  questions=${totalQuestions}  jitter=${JITTER_MS}ms`,
+  `clients=${clients.length}  questions=${totalQuestions}  jitter=${JITTER_MS}ms  answerRate=${ANSWER_RATE}`,
 );
 console.log("=".repeat(58));
 
 table([
-  summarize("answer round-trip (ms)", allRtts),
+  summarize(
+    "answer round-trip (ms)",
+    clients.flatMap((c) => c.rtts),
+  ),
   summarize("broadcast fan-out (ms)", fanout),
   summarize("ack spread, first→last (ms)", ingest),
-]);
-
-console.log("");
-table([
+  summarize("close vs deadline (ms)", closeAccuracy),
   {
     accepted,
+    expected: answerCount * totalQuestions,
     rejected,
     errors,
-    dropped: dropped < 0 ? 0 : dropped,
+    dropped,
     socketsClosedEarly: droppedSockets,
-  },
-  {
-    closeVsDeadlineMs: closeAccuracy.length
-      ? `p50=${percentile(
-          [...closeAccuracy].sort((a, b) => a - b),
-          50,
-        )} max=${Math.max(...closeAccuracy)}`
-      : "n/a",
   },
   pid
     ? { serverRssMb: `${baselineRss}→${peakRss}`, peakCpuPct: peakCpu }
-    : {
-        serverRssMb:
-          "n/a — target is remote or behind a proxy (use `docker stats`)",
-      },
-]);
-
-// A question must be scored exactly once no matter how many answers land in the
-// same burst. Duplicates here mean the close/score path lost its atomic claim,
-// which silently multiplies every score (see store.claimScoring).
-const answeredQuestions = Math.round(accepted / Math.max(1, clients.length));
-const dupResults = clients.filter((c) => c.results > answeredQuestions).length;
-const dupCloses = clients.filter((c) => c.closes > totalQuestions).length;
-const worstResults = Math.max(0, ...clients.map((c) => c.results));
-const worstCloses = Math.max(0, ...clients.map((c) => c.closes));
-
-console.log("");
-table([
+    : { serverRssMb: "n/a — measure the server process separately" },
   {
-    scoredOncePerQuestion:
-      dupResults === 0 && dupCloses === 0 ? "OK" : "BROKEN",
-    maxAnswerResults: `${worstResults} (expect <= ${answeredQuestions})`,
-    maxQuestionClosed: `${worstCloses} (expect <= ${totalQuestions})`,
+    failedAcknowledgements,
+    failedScores,
+    failedBroadcasts,
+    scoredOncePerQuestion: failedScores === 0 ? "OK" : "BROKEN",
   },
 ]);
 
+for (const issue of issues) console.error(issue);
 const clean =
-  dropped <= 0 &&
+  issues.length === 0 &&
   errors === 0 &&
   droppedSockets === 0 &&
-  dupResults === 0 &&
-  dupCloses === 0;
+  failedAcknowledgements === 0 &&
+  failedScores === 0 &&
+  failedBroadcasts === 0;
 console.log(
-  `\n${clean ? "CLEAN — no dropped messages" : "DEGRADED — investigate the counts above"}\n`,
+  `\n${clean ? "CLEAN — all expected answers and results received" : "DEGRADED — investigate the counts above"}\n`,
 );
 process.exit(clean ? 0 : 1);

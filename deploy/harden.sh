@@ -4,7 +4,7 @@
 #
 #   ssh ubuntu@your-vps 'sudo bash -s' < deploy/harden.sh
 #
-# Idempotent. Everything here is deliberately small: this box runs one Bun
+# Idempotent. Everything here is deliberately small: this box runs one Rust
 # process for a classroom, so the goal is to close the obvious doors and raise
 # the limits that a hundred simultaneous WebSockets actually hit — not to
 # install an agent that costs more RAM than the app.

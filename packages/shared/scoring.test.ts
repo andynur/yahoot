@@ -1,4 +1,4 @@
-import { expect, test, describe } from "bun:test";
+import { expect, test, describe } from "vitest";
 import { computeScore } from "./scoring";
 
 const base = { askedAt: 0, deadline: 20_000, maxPoints: 1000 };

@@ -3,8 +3,9 @@ node_modules
 .env.local
 dist
 build
+/target/
 
-# ...except the web production bundle, which IS deployed (see apps/web/build.ts)
+# ...except the web production bundle, which IS deployed (see apps/web/vite.config.ts)
 !apps/web/dist/
 !apps/web/dist/**
 *.local

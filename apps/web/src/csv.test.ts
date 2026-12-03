@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { CSV_TEMPLATE, parseCsv, questionsFromCsv } from "./csv";
 
 const defaults = { timeLimitSeconds: 20, maxPoints: 1000 };

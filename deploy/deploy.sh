@@ -11,26 +11,21 @@ set -euo pipefail
 cd /srv/yahoot
 export PATH="/usr/local/bin:$PATH"
 
-echo "→ fetching"
-git fetch --quiet origin
-BEFORE=$(git rev-parse HEAD)
-git reset --hard --quiet origin/main
-AFTER=$(git rev-parse HEAD)
-
-if [ "$BEFORE" = "$AFTER" ]; then
-	echo "✓ already at $AFTER — nothing to do"
-	exit 0
+if ! systemctl show yahoot --property=ExecStart --value | grep -Fq '/srv/yahoot/bin/yahoot-server'; then
+	echo "Install the Rust systemd unit during the approved cutover before using automatic deploys."
+	exit 1
 fi
 
-echo "→ installing deps (skips if lockfile unchanged)"
-bun install --frozen-lockfile --production
+echo "→ fetching"
+BEFORE=$(git rev-parse HEAD)
+git pull --quiet --ff-only origin main
+AFTER=$(git rev-parse HEAD)
 
-echo "→ migrating database"
-# env.ts throws on a missing JWT_SECRET, so the migration needs the same
-# environment the service runs with.
-set -a && . /srv/yahoot/.env && set +a
-bun run db:migrate
-
+echo "→ compiling release"
+"$HOME/.cargo/bin/cargo" build --locked --release
+install -m 0755 target/release/yahoot-server bin/yahoot-server.new
+mv -f bin/yahoot-server.new bin/yahoot-server
+echo "→ updating $BEFORE to $AFTER"
 echo "→ restarting service"
 sudo systemctl restart yahoot
 

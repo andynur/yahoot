@@ -1,40 +1,27 @@
-/**
- * Guards the "build the frontend locally, commit it, deploy only the backend"
- * workflow: if apps/web/src changed after apps/web/dist was built, the deploy
- * would silently ship a stale UI.
- *
- *   bun run check:web
- */
-import { Glob } from "bun";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { webInputHash } from "./web-build-inputs";
 
-const root = new URL("../apps/web/", import.meta.url).pathname;
-
-async function newest(dir: string, pattern: string): Promise<number> {
-  let latest = 0;
-  for await (const rel of new Glob(pattern).scan({ cwd: dir })) {
-    const stat = await Bun.file(dir + rel).stat();
-    latest = Math.max(latest, stat.mtimeMs);
-  }
-  return latest;
-}
-
-const sourceAt = Math.max(
-  await newest(root, "src/**/*"),
-  await newest(root, "index.html"),
+const dist = new URL("../apps/web/dist/", import.meta.url);
+const expected = await readFile(new URL(".source-sha256", dist), "utf8").catch(
+  () => "",
 );
-const builtAt = await newest(root, "dist/**/*");
-
-if (builtAt === 0) {
-  console.error("✗ apps/web/dist is empty — run: bun run build:web");
-  process.exit(1);
-}
-if (sourceAt > builtAt) {
-  const mins = Math.round((sourceAt - builtAt) / 60000);
-  console.error(
-    `✗ apps/web/src is ${mins} minute(s) newer than apps/web/dist.\n` +
-      "  The deploy ships dist, so this would serve a stale UI.\n" +
-      "  Run: bun run build:web  (then commit apps/web/dist)",
-  );
-  process.exit(1);
-}
-console.log("✓ apps/web/dist is up to date with apps/web/src");
+assert.equal(
+  expected.trim(),
+  await webInputHash(),
+  "Run pnpm build:web and commit apps/web/dist.",
+);
+const html = await readFile(new URL("index.html", dist), "utf8");
+const assets = [
+  ...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g),
+];
+assert(
+  assets.some(([, path]) => path?.endsWith(".js")),
+  "Missing JavaScript entry point",
+);
+assert(
+  assets.some(([, path]) => path?.endsWith(".css")),
+  "Missing CSS entry point",
+);
+for (const [, path] of assets) await readFile(new URL(path!.slice(1), dist));
+console.log("Web bundle matches the workspace sources.");

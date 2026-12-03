@@ -37,7 +37,7 @@ echo "    canonical origin: https://$PRIMARY_DOMAIN"
 # --- base packages -------------------------------------------------------
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq git curl unzip sqlite3 ca-certificates
+apt-get install -y -qq git curl sqlite3 ca-certificates build-essential pkg-config
 
 # --- app user (owns the app; CI ssh's in as this user to deploy) ----------
 id "$APP_USER" &>/dev/null || useradd --system --create-home --shell /bin/bash "$APP_USER"
@@ -48,14 +48,6 @@ $APP_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart yahoot, /usr/bin/syste
 EOF
 chmod 440 /etc/sudoers.d/yahoot
 
-# --- Bun, system-wide ----------------------------------------------------
-# Deliberately /usr/local, not ~/.bun: the systemd unit runs with
-# ProtectHome=true, so a binary under /home would be invisible to the service.
-if [ ! -x /usr/local/bin/bun ]; then
-	curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash
-fi
-/usr/local/bin/bun --version
-
 # --- clone / update the repo ---------------------------------------------
 if [ ! -d "$APP_DIR/.git" ]; then
 	git clone --depth 50 "$REPO" "$APP_DIR"
@@ -63,7 +55,7 @@ fi
 chown -R "$APP_USER:$APP_USER" "$APP_DIR"
 git config --system --add safe.directory "$APP_DIR"
 
-install -d -o "$APP_USER" -g "$APP_USER" "$APP_DIR/data" "$APP_DIR/apps/server/uploads" "$APP_DIR/backups"
+install -d -o "$APP_USER" -g "$APP_USER" "$APP_DIR/bin" "$APP_DIR/data" "$APP_DIR/apps/server/uploads" "$APP_DIR/backups"
 
 # --- .env — generate once, then only ever refresh WEB_ORIGIN -------------
 if [ ! -f "$APP_DIR/.env" ]; then
@@ -85,9 +77,20 @@ fi
 chown "$APP_USER:$APP_USER" "$APP_DIR/.env"
 chmod 600 "$APP_DIR/.env"
 
-# --- dependencies + schema ----------------------------------------------
-su -s /bin/bash "$APP_USER" -c "cd $APP_DIR && /usr/local/bin/bun install --frozen-lockfile --production"
-su -s /bin/bash "$APP_USER" -c "cd $APP_DIR && set -a && . $APP_DIR/.env && set +a && /usr/local/bin/bun run db:migrate"
+# The service applies its embedded SQLite migrations on startup.
+as_app() {
+	sudo -H -u "$APP_USER" "$@"
+}
+APP_HOME=$(getent passwd "$APP_USER" | cut -d: -f6)
+if [ ! -x "$APP_HOME/.cargo/bin/rustup" ]; then
+	installer=$(mktemp)
+	curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$installer"
+	chmod 755 "$installer"
+	as_app sh "$installer" -y --profile minimal --default-toolchain none
+	rm -f "$installer"
+fi
+(cd "$APP_DIR" && as_app "$APP_HOME/.cargo/bin/cargo" build --locked --release)
+install -m 0755 -o "$APP_USER" -g "$APP_USER" "$APP_DIR/target/release/yahoot-server" "$APP_DIR/bin/yahoot-server"
 
 # --- Caddy (automatic HTTPS) --------------------------------------------
 if ! command -v caddy &>/dev/null; then

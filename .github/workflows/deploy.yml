@@ -1,7 +1,7 @@
-# Auto-deploy on push to main — the no-Docker path.
+# Manual production deployment after release approval.
 #
 # The frontend bundle is committed, so CI does not build anything. It just SSHes
-# into the VPS and runs deploy/deploy.sh (git pull + install + migrate + restart).
+# into the VPS and runs deploy/deploy.sh (git pull + Cargo build + restart).
 #
 # Repo secrets required (Settings → Secrets and variables → Actions):
 #   SSH_HOST        e.g. 103.x.x.x  or  quiz.school.sch.id
@@ -12,8 +12,6 @@
 name: deploy
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch: {}
 
 concurrency:

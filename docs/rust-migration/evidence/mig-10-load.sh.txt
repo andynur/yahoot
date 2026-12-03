@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Run from the repository root after installing dependencies and compiling Rust.
+repo="$PWD"
+port="${MIG10_PORT:-34107}"
+base="http://127.0.0.1:$port"
+if lsof -tiTCP:"$port" -sTCP:LISTEN >/dev/null; then
+    echo "Port $port is occupied. Set MIG10_PORT to an unused loopback port." >&2
+    exit 1
+fi
+run_dir="$(mktemp -d "$repo/target/mig10-load.XXXXXX")"
+echo "Run directory: $run_dir"
+
+server_pid=""
+stop_server() {
+    if [[ -n "$server_pid" ]]; then
+        kill -TERM "$server_pid" 2>/dev/null || true
+        wait "$server_pid" 2>/dev/null || true
+        server_pid=""
+    fi
+}
+trap stop_server EXIT
+
+bun scripts/rust-legacy-fixture.ts "$run_dir/fixture"
+export JWT_SECRET=yahoot-mig10-fixture-only
+export DATABASE_PATH="$run_dir/fixture/legacy.db"
+bun --no-env-file apps/server/db/seed.ts
+sqlite3 "$DATABASE_PATH" "
+    update questions set time_limit_seconds = 5 where quiz_id in
+        (select id from quizzes where title like 'Demo Quiz%');
+    update questions set media = '{\"kind\":\"image\",\"url\":\"/uploads/fixture.gif\"}'
+        where quiz_id in (select id from quizzes where title like 'Demo Quiz%') and position = 2;
+    pragma wal_checkpoint(truncate);
+"
+shasum -a 256 "$DATABASE_PATH" "$run_dir/fixture/uploads/fixture.gif"
+
+# Bun resolves uploads relative to its source. Give it the same isolated uploads
+# as Rust by staging its source with the existing workspace dependencies.
+check_results() {
+    local database="$1" expected_answers="$2"
+    local actual
+    actual="$(sqlite3 "$database" "
+        select count(*), count(distinct r.player_id), count(distinct r.final_rank),
+            sum(json_array_length(r.answers)),
+            sum((select count(distinct json_extract(value, '$.questionId')) from json_each(r.answers))),
+            sum(r.final_score != coalesce(
+                (select sum(json_extract(value, '$.points')) from json_each(r.answers)), 0))
+        from game_results r join game_sessions s on s.id = r.session_id
+        join quizzes q on q.id = s.quiz_id where q.title like 'Demo Quiz%' and s.status = 'ended';
+    ")"
+    echo "Durable players|unique players|unique ranks|answers|unique answers|score mismatches: $actual"
+    [[ "$actual" == "150|150|150|$expected_answers|$expected_answers|0" ]]
+    [[ "$(sqlite3 "$database" 'select count(*) from live_games;')" == 0 ]]
+    [[ "$(sqlite3 "$database" 'pragma quick_check;')" == ok ]]
+}
+
+run_case() {
+    local engine="$1" rate="$2" expected="$3" replicate="$4"
+    local case_dir="$run_dir/${replicate}-${engine}-${rate}"
+    mkdir -p "$case_dir/apps" "$case_dir/packages"
+    cp -R "$run_dir/fixture/." "$case_dir/"
+    export DATABASE_PATH="$case_dir/legacy.db" UPLOAD_DIR="$case_dir/uploads"
+    export BIND_HOST=127.0.0.1 PORT="$port" NODE_ENV=production ALLOW_REGISTRATION=0
+    export WEB_DIST="$repo/apps/web/dist/"
+    if [[ "$engine" == bun ]]; then
+        rsync -a --exclude=node_modules --exclude=uploads --exclude='.env*' \
+            apps/server packages/shared "$case_dir/"
+        mv "$case_dir/server" "$case_dir/apps/server"
+        mv "$case_dir/shared" "$case_dir/packages/shared"
+        cp package.json tsconfig.json tsconfig.base.json "$case_dir/"
+        ln -s "$repo/node_modules" "$case_dir/node_modules"
+        ln -s "$repo/apps/server/node_modules" "$case_dir/apps/server/node_modules"
+        ln -s "$repo/packages/shared/node_modules" "$case_dir/packages/shared/node_modules"
+        mv "$UPLOAD_DIR" "$case_dir/apps/server/uploads"
+        bun --no-env-file "$case_dir/apps/server/index.ts" > "$case_dir/server.log" 2>&1 &
+    else
+        RUST_LOG=info "$repo/target/release/yahoot-server" > "$case_dir/server.log" 2>&1 &
+    fi
+    server_pid=$!
+    local attempt ready=false
+    for attempt in {1..100}; do
+        if lsof -a -p "$server_pid" -tiTCP:"$port" -sTCP:LISTEN >/dev/null &&
+            curl --silent --fail "$base/api/health" > "$case_dir/health.json"; then
+            ready=true
+            break
+        fi
+        kill -0 "$server_pid"
+        sleep 0.1
+    done
+    if [[ "$ready" == false ]]; then
+        echo "$engine did not start on port $port. See $case_dir/server.log." >&2
+        exit 1
+    fi
+    curl --silent --fail "$base/uploads/fixture.gif" | cmp "$run_dir/fixture/uploads/fixture.gif" -
+    echo "Run $replicate, $engine, answer rate $rate"
+    TARGET="$base" CLIENTS=150 JITTER_MS=2000 ANSWER_RATE="$rate" \
+        TEACHER_EMAIL=demo@example.com TEACHER_PASSWORD=demo1234 QUIZ_ID= \
+        bun --no-env-file scripts/loadtest.ts | tee "$case_dir/load.txt"
+    stop_server
+    check_results "$DATABASE_PATH" "$expected" > "$case_dir/durable.txt"
+    cat "$case_dir/durable.txt"
+}
+
+# Alternate engine order. Stop each server before starting the next copy.
+run_case bun 1 600 1
+run_case rust 1 600 1
+run_case rust 0.8 480 1
+run_case bun 0.8 480 1
+run_case rust 1 600 2
+run_case bun 1 600 2
+run_case bun 0.8 480 2
+run_case rust 0.8 480 2

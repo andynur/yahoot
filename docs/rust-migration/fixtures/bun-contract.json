@@ -1,0 +1,1009 @@
+{
+  "rest": {
+    "health": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "ok": true,
+        "uptimeSeconds": "<uptime_seconds>",
+        "checks": [
+          {
+            "name": "sqlite",
+            "ok": true,
+            "ms": "<duration_ms>"
+          }
+        ]
+      }
+    },
+    "config": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "registrationEnabled": false
+      }
+    },
+    "no bearer token": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "authentication required"
+      }
+    },
+    "expired bearer token": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "authentication required"
+      }
+    },
+    "invalid bearer signature": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "authentication required"
+      }
+    },
+    "invalid JSON": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid JSON body"
+      }
+    },
+    "invalid credentials shape": {
+      "status": 422,
+      "contentType": "application/json",
+      "body": {
+        "error": "validation failed: Invalid input: expected string, received undefined; Invalid input: expected string, received undefined"
+      }
+    },
+    "wrong password": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "invalid email or password"
+      }
+    },
+    "legacy password login": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "token": "<login_token>",
+        "teacher": {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "email": "teacher@example.test"
+        }
+      }
+    },
+    "quiz list with new JWT": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "quizzes": [
+          {
+            "id": "20000000-0000-4000-8000-000000000001",
+            "title": "Fixture Quiz",
+            "created_at": "2024-01-01T08:00:00.000Z",
+            "updated_at": "2024-01-01T08:00:00.000Z",
+            "question_count": 1,
+            "theme": {
+              "preset": "purple"
+            },
+            "defaultTimeLimitSeconds": 20,
+            "defaultMaxPoints": 1000
+          }
+        ]
+      }
+    },
+    "quiz detail with legacy JWT": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "quiz": {
+          "id": "20000000-0000-4000-8000-000000000001",
+          "title": "Fixture Quiz",
+          "created_at": "2024-01-01T08:00:00.000Z",
+          "theme": {
+            "preset": "purple"
+          },
+          "defaultTimeLimitSeconds": 20,
+          "defaultMaxPoints": 1000,
+          "questions": [
+            {
+              "id": "30000000-0000-4000-8000-000000000001",
+              "position": 0,
+              "kind": "multiple_choice",
+              "prompt": "Which shape has three sides?",
+              "media": {
+                "kind": "image",
+                "url": "/uploads/fixture.gif"
+              },
+              "choices": ["Triangle", "Square"],
+              "correctIndex": 0,
+              "timeLimitSeconds": 5,
+              "maxPoints": 1000
+            }
+          ]
+        }
+      }
+    },
+    "quiz owned by another teacher": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "quiz not found"
+      }
+    },
+    "legacy sessions": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "sessions": [
+          {
+            "id": "40000000-0000-4000-8000-000000000001",
+            "pin": "123456",
+            "status": "ended",
+            "quizTitle": "Fixture Quiz",
+            "createdAt": "2024-01-01T08:01:00.000Z",
+            "endedAt": "2024-01-01T08:02:00.000Z",
+            "playerCount": 2,
+            "topScore": 750,
+            "shareToken": "legacy-fixture-share"
+          }
+        ]
+      }
+    },
+    "legacy statistics": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "quizzes": 1,
+        "gamesPlayed": 1,
+        "playerEntries": 2,
+        "biggestClass": 2,
+        "lastPlayed": "2024-01-01T08:02:00.000Z"
+      }
+    },
+    "legacy report": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "session": {
+          "id": "40000000-0000-4000-8000-000000000001",
+          "pin": "123456",
+          "status": "ended",
+          "quizTitle": "Fixture Quiz",
+          "createdAt": "2024-01-01T08:01:00.000Z",
+          "endedAt": "2024-01-01T08:02:00.000Z",
+          "shareToken": "legacy-fixture-share"
+        },
+        "results": [
+          {
+            "playerId": "60000000-0000-4000-8000-000000000001",
+            "nickname": "Alex",
+            "score": 750,
+            "rank": 1,
+            "correctCount": 1
+          },
+          {
+            "playerId": "60000000-0000-4000-8000-000000000002",
+            "nickname": "Blair",
+            "score": 0,
+            "rank": 2,
+            "correctCount": 0
+          }
+        ],
+        "questions": [
+          {
+            "questionId": "30000000-0000-4000-8000-000000000001",
+            "index": 0,
+            "prompt": "Which shape has three sides?",
+            "kind": "multiple_choice",
+            "answered": 2,
+            "correct": 1,
+            "correctPct": 50,
+            "averagePoints": 375
+          }
+        ]
+      }
+    },
+    "private results": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "status": "ended",
+        "endedAt": "2024-01-01T08:02:00.000Z",
+        "results": [
+          {
+            "player_id": "60000000-0000-4000-8000-000000000001",
+            "nickname": "Alex",
+            "final_score": 750,
+            "final_rank": 1,
+            "correct_count": 1,
+            "answers": "[{\"questionId\":\"30000000-0000-4000-8000-000000000001\",\"choiceIndex\":0,\"correct\":true,\"points\":750}]"
+          },
+          {
+            "player_id": "60000000-0000-4000-8000-000000000002",
+            "nickname": "Blair",
+            "final_score": 0,
+            "final_rank": 2,
+            "correct_count": 0,
+            "answers": "[{\"questionId\":\"30000000-0000-4000-8000-000000000001\",\"choiceIndex\":1,\"correct\":false,\"points\":0}]"
+          }
+        ]
+      }
+    },
+    "private results owned by another teacher": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "no game with that PIN"
+      }
+    },
+    "legacy share": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "quizTitle": "Fixture Quiz",
+        "theme": {
+          "preset": "purple"
+        },
+        "endedAt": "2024-01-01T08:02:00.000Z",
+        "questionCount": 1,
+        "players": [
+          {
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": 750,
+            "rank": 1,
+            "correctCount": 1
+          },
+          {
+            "nickname": "Blair",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 2,
+            "correctCount": 0
+          }
+        ]
+      }
+    },
+    "same share token": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "token": "legacy-fixture-share"
+      }
+    },
+    "revoke legacy share": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "ok": true
+      }
+    },
+    "revoked share": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "no shared result at this link"
+      }
+    },
+    "SPA deep link": {
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "body": "<!doctype html><title>Yahoot fixture</title>",
+      "headers": {
+        "content-encoding": null,
+        "cache-control": "no-cache",
+        "vary": "Accept-Encoding",
+        "x-content-type-options": null
+      }
+    },
+    "Brotli asset": {
+      "status": 200,
+      "contentType": "text/javascript; charset=utf-8",
+      "body": "console.log('fixture');\n",
+      "headers": {
+        "content-encoding": "br",
+        "cache-control": "public, max-age=31536000, immutable",
+        "vary": "Accept-Encoding",
+        "x-content-type-options": null
+      }
+    },
+    "gzip asset": {
+      "status": 200,
+      "contentType": "text/javascript; charset=utf-8",
+      "body": "console.log('fixture');\n",
+      "headers": {
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable",
+        "vary": "Accept-Encoding",
+        "x-content-type-options": null
+      }
+    },
+    "plain asset": {
+      "status": 200,
+      "contentType": "text/javascript; charset=utf-8",
+      "body": "console.log('fixture');\n",
+      "headers": {
+        "content-encoding": null,
+        "cache-control": "public, max-age=31536000, immutable",
+        "vary": "Accept-Encoding",
+        "x-content-type-options": null
+      }
+    },
+    "missing asset": {
+      "status": 404,
+      "contentType": "text/plain;charset=utf-8",
+      "body": "not found",
+      "headers": {
+        "content-encoding": null,
+        "cache-control": null,
+        "vary": null,
+        "x-content-type-options": null
+      }
+    },
+    "direct gzip path": {
+      "status": 404,
+      "contentType": "text/plain;charset=utf-8",
+      "body": "not found",
+      "headers": {
+        "content-encoding": null,
+        "cache-control": null,
+        "vary": null,
+        "x-content-type-options": null
+      }
+    },
+    "legacy upload": {
+      "status": 200,
+      "contentType": "image/gif",
+      "body": "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+      "headers": {
+        "content-encoding": null,
+        "cache-control": "public, max-age=31536000, immutable",
+        "vary": "Origin",
+        "x-content-type-options": "nosniff"
+      }
+    },
+    "missing upload": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": {
+        "error": "not found"
+      },
+      "headers": {
+        "content-encoding": null,
+        "cache-control": null,
+        "vary": "Origin",
+        "x-content-type-options": null
+      }
+    },
+    "anonymous upload": {
+      "status": 401,
+      "contentType": "application/json",
+      "body": {
+        "error": "authentication required"
+      }
+    },
+    "GIF upload": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "url": "<upload_url>",
+        "bytes": 42
+      }
+    },
+    "get new upload": {
+      "status": 200,
+      "contentType": "image/gif",
+      "body": "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+    },
+    "inactive before create": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "game": null
+      }
+    },
+    "create game": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "pin": "<pin>",
+        "sessionId": "<session_id>",
+        "quizTitle": "Fixture Quiz",
+        "theme": {
+          "preset": "purple"
+        }
+      }
+    },
+    "resume game": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "pin": "<pin>",
+        "sessionId": "<session_id>",
+        "quizTitle": "Fixture Quiz",
+        "theme": {
+          "preset": "purple"
+        },
+        "resumed": true
+      }
+    },
+    "active game": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "game": {
+          "pin": "<pin>",
+          "sessionId": "<session_id>",
+          "quizTitle": "Fixture Quiz",
+          "theme": {
+            "preset": "purple"
+          }
+        }
+      }
+    },
+    "cannot share active game": {
+      "status": 409,
+      "contentType": "application/json",
+      "body": {
+        "error": "the game has not finished yet"
+      }
+    },
+    "host upgrade requires JWT": {
+      "status": 401,
+      "contentType": "text/plain;charset=utf-8",
+      "body": "unauthorized"
+    },
+    "live game persisted results": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "status": "ended",
+        "endedAt": "<ended_at>",
+        "results": [
+          {
+            "player_id": "<player_alex>",
+            "nickname": "Alex",
+            "final_score": "<live_points>",
+            "final_rank": 1,
+            "correct_count": 1,
+            "answers": "[{\"questionId\":\"30000000-0000-4000-8000-000000000001\",\"choiceIndex\":0,\"correct\":true,\"points\":\"<live_points>\"}]"
+          },
+          {
+            "player_id": "<player_blair>",
+            "nickname": "Blair",
+            "final_score": 0,
+            "final_rank": 2,
+            "correct_count": 0,
+            "answers": "[{\"questionId\":\"30000000-0000-4000-8000-000000000001\",\"choiceIndex\":1,\"correct\":false,\"points\":0}]"
+          },
+          {
+            "player_id": "<player_cameron>",
+            "nickname": "Cameron",
+            "final_score": 0,
+            "final_rank": 3,
+            "correct_count": 0,
+            "answers": "[{\"questionId\":\"30000000-0000-4000-8000-000000000001\",\"choiceIndex\":1,\"correct\":false,\"points\":0}]"
+          }
+        ]
+      }
+    },
+    "inactive after game ends": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "game": null
+      }
+    }
+  },
+  "wire": {
+    "loginToken": {
+      "header": {
+        "alg": "HS256"
+      },
+      "claims": {
+        "sub": "10000000-0000-4000-8000-000000000001",
+        "iat": "<issued_at>",
+        "exp": "<expires_at>"
+      }
+    },
+    "sequences": {
+      "host": [
+        "STATE_SNAPSHOT",
+        "PLAYER_JOINED",
+        "PLAYER_JOINED",
+        "PLAYER_JOINED",
+        "QUESTION_SHOWN",
+        "ANSWER_COUNT",
+        "ANSWER_COUNT",
+        "ANSWER_COUNT",
+        "QUESTION_CLOSED",
+        "LEADERBOARD",
+        "GAME_ENDED"
+      ],
+      "alex": [
+        "STATE_SNAPSHOT",
+        "PLAYER_JOINED",
+        "STATE_SNAPSHOT",
+        "PLAYER_JOINED",
+        "PLAYER_JOINED",
+        "QUESTION_SHOWN",
+        "ANSWER_REJECTED",
+        "ANSWER_ACCEPTED",
+        "ANSWER_REJECTED",
+        "ANSWER_RESULT",
+        "QUESTION_CLOSED",
+        "LEADERBOARD",
+        "GAME_ENDED"
+      ],
+      "blair": [
+        "STATE_SNAPSHOT",
+        "PLAYER_JOINED",
+        "STATE_SNAPSHOT",
+        "QUESTION_SHOWN",
+        "ANSWER_ACCEPTED",
+        "ANSWER_RESULT",
+        "QUESTION_CLOSED",
+        "LEADERBOARD",
+        "GAME_ENDED"
+      ],
+      "cameron": [
+        "STATE_SNAPSHOT",
+        "PLAYER_JOINED",
+        "STATE_SNAPSHOT",
+        "PLAYER_JOINED",
+        "QUESTION_SHOWN",
+        "ANSWER_ACCEPTED",
+        "ANSWER_RESULT",
+        "QUESTION_CLOSED",
+        "LEADERBOARD",
+        "GAME_ENDED"
+      ],
+      "rejoin": ["STATE_SNAPSHOT", "STATE_SNAPSHOT"]
+    },
+    "host": [
+      {
+        "type": "STATE_SNAPSHOT",
+        "state": "LOBBY",
+        "pin": "<pin>",
+        "reveal": null,
+        "theme": {
+          "preset": "purple"
+        },
+        "you": null,
+        "question": null,
+        "answered": false,
+        "leaderboard": [],
+        "playerCount": 0
+      },
+      {
+        "type": "PLAYER_JOINED",
+        "playerId": "<player_alex>",
+        "nickname": "Alex",
+        "avatar": "🦊",
+        "playerCount": 1
+      },
+      {
+        "type": "PLAYER_JOINED",
+        "playerId": "<player_cameron>",
+        "nickname": "Cameron",
+        "avatar": "🦊",
+        "playerCount": 2
+      },
+      {
+        "type": "PLAYER_JOINED",
+        "playerId": "<player_blair>",
+        "nickname": "Blair",
+        "avatar": "🦊",
+        "playerCount": 3
+      },
+      {
+        "type": "QUESTION_SHOWN",
+        "question": {
+          "id": "30000000-0000-4000-8000-000000000001",
+          "index": 0,
+          "total": 1,
+          "kind": "multiple_choice",
+          "prompt": "Which shape has three sides?",
+          "media": {
+            "kind": "image",
+            "url": "/uploads/fixture.gif"
+          },
+          "choices": ["Triangle", "Square"],
+          "startsAt": "<starts_at>",
+          "deadline": "<deadline>",
+          "maxPoints": 1000
+        }
+      },
+      {
+        "type": "ANSWER_COUNT",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "count": 1
+      },
+      {
+        "type": "ANSWER_COUNT",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "count": 2
+      },
+      {
+        "type": "ANSWER_COUNT",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "count": 3
+      },
+      {
+        "type": "QUESTION_CLOSED",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "correctIndex": 0,
+        "tally": [1, 2]
+      },
+      {
+        "type": "LEADERBOARD",
+        "leaderboard": [
+          {
+            "playerId": "<player_alex>",
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": "<live_points>",
+            "rank": 1,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_blair>",
+            "nickname": "Blair",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 2,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_cameron>",
+            "nickname": "Cameron",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 3,
+            "previousRank": null
+          }
+        ],
+        "final": false
+      },
+      {
+        "type": "GAME_ENDED",
+        "leaderboard": [
+          {
+            "playerId": "<player_alex>",
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": "<live_points>",
+            "rank": 1,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_blair>",
+            "nickname": "Blair",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 2,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_cameron>",
+            "nickname": "Cameron",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 3,
+            "previousRank": null
+          }
+        ]
+      }
+    ],
+    "alex": [
+      {
+        "type": "STATE_SNAPSHOT",
+        "state": "LOBBY",
+        "pin": "<pin>",
+        "reveal": null,
+        "theme": {
+          "preset": "purple"
+        },
+        "you": null,
+        "question": null,
+        "answered": false,
+        "leaderboard": [],
+        "playerCount": 0
+      },
+      {
+        "type": "PLAYER_JOINED",
+        "playerId": "<player_alex>",
+        "nickname": "Alex",
+        "avatar": "🦊",
+        "playerCount": 1
+      },
+      {
+        "type": "STATE_SNAPSHOT",
+        "state": "LOBBY",
+        "pin": "<pin>",
+        "reveal": null,
+        "theme": {
+          "preset": "purple"
+        },
+        "you": {
+          "playerId": "<player_alex>",
+          "nickname": "Alex",
+          "avatar": "🦊",
+          "score": 0
+        },
+        "question": null,
+        "answered": false,
+        "leaderboard": [
+          {
+            "playerId": "<player_alex>",
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 1,
+            "previousRank": null
+          }
+        ],
+        "playerCount": 1
+      },
+      {
+        "type": "PLAYER_JOINED",
+        "playerId": "<player_cameron>",
+        "nickname": "Cameron",
+        "avatar": "🦊",
+        "playerCount": 2
+      },
+      {
+        "type": "PLAYER_JOINED",
+        "playerId": "<player_blair>",
+        "nickname": "Blair",
+        "avatar": "🦊",
+        "playerCount": 3
+      },
+      {
+        "type": "QUESTION_SHOWN",
+        "question": {
+          "id": "30000000-0000-4000-8000-000000000001",
+          "index": 0,
+          "total": 1,
+          "kind": "multiple_choice",
+          "prompt": "Which shape has three sides?",
+          "media": {
+            "kind": "image",
+            "url": "/uploads/fixture.gif"
+          },
+          "choices": ["Triangle", "Square"],
+          "startsAt": "<starts_at>",
+          "deadline": "<deadline>",
+          "maxPoints": 1000
+        }
+      },
+      {
+        "type": "ANSWER_REJECTED",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "reason": "not_open_yet"
+      },
+      {
+        "type": "ANSWER_ACCEPTED",
+        "questionId": "30000000-0000-4000-8000-000000000001"
+      },
+      {
+        "type": "ANSWER_REJECTED",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "reason": "already_answered"
+      },
+      {
+        "type": "ANSWER_RESULT",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "correct": true,
+        "pointsAwarded": "<live_points>",
+        "totalScore": "<live_points>"
+      },
+      {
+        "type": "QUESTION_CLOSED",
+        "questionId": "30000000-0000-4000-8000-000000000001",
+        "correctIndex": 0,
+        "tally": [1, 2]
+      },
+      {
+        "type": "LEADERBOARD",
+        "leaderboard": [
+          {
+            "playerId": "<player_alex>",
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": "<live_points>",
+            "rank": 1,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_blair>",
+            "nickname": "Blair",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 2,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_cameron>",
+            "nickname": "Cameron",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 3,
+            "previousRank": null
+          }
+        ],
+        "final": false
+      },
+      {
+        "type": "GAME_ENDED",
+        "leaderboard": [
+          {
+            "playerId": "<player_alex>",
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": "<live_points>",
+            "rank": 1,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_blair>",
+            "nickname": "Blair",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 2,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_cameron>",
+            "nickname": "Cameron",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 3,
+            "previousRank": null
+          }
+        ]
+      }
+    ],
+    "rejoin": [
+      {
+        "type": "STATE_SNAPSHOT",
+        "state": "LOBBY",
+        "pin": "<pin>",
+        "reveal": null,
+        "theme": {
+          "preset": "purple"
+        },
+        "you": null,
+        "question": null,
+        "answered": false,
+        "leaderboard": [
+          {
+            "playerId": "<player_alex>",
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 1,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_blair>",
+            "nickname": "Blair",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 2,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_cameron>",
+            "nickname": "Cameron",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 3,
+            "previousRank": null
+          }
+        ],
+        "playerCount": 3
+      },
+      {
+        "type": "STATE_SNAPSHOT",
+        "state": "LOBBY",
+        "pin": "<pin>",
+        "reveal": null,
+        "theme": {
+          "preset": "purple"
+        },
+        "you": {
+          "playerId": "<player_alex>",
+          "nickname": "Alex",
+          "avatar": "🦊",
+          "score": 0
+        },
+        "question": null,
+        "answered": false,
+        "leaderboard": [
+          {
+            "playerId": "<player_alex>",
+            "nickname": "Alex",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 1,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_blair>",
+            "nickname": "Blair",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 2,
+            "previousRank": null
+          },
+          {
+            "playerId": "<player_cameron>",
+            "nickname": "Cameron",
+            "avatar": "🦊",
+            "score": 0,
+            "rank": 3,
+            "previousRank": null
+          }
+        ],
+        "playerCount": 3
+      }
+    ]
+  },
+  "scoring": [
+    {
+      "input": {
+        "correct": true,
+        "askedAt": 1000,
+        "deadline": 6000,
+        "answeredAt": 1000,
+        "maxPoints": 1000
+      },
+      "points": 1000
+    },
+    {
+      "input": {
+        "correct": true,
+        "askedAt": 1000,
+        "deadline": 6000,
+        "answeredAt": 3500,
+        "maxPoints": 1000
+      },
+      "points": 750
+    },
+    {
+      "input": {
+        "correct": true,
+        "askedAt": 1000,
+        "deadline": 6000,
+        "answeredAt": 5999,
+        "maxPoints": 1000
+      },
+      "points": 500
+    },
+    {
+      "input": {
+        "correct": true,
+        "askedAt": 1000,
+        "deadline": 6000,
+        "answeredAt": 6000,
+        "maxPoints": 1000
+      },
+      "points": 0
+    },
+    {
+      "input": {
+        "correct": false,
+        "askedAt": 1000,
+        "deadline": 6000,
+        "answeredAt": 1000,
+        "maxPoints": 1000
+      },
+      "points": 0
+    }
+  ]
+}

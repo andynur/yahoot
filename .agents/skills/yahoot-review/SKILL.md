@@ -13,7 +13,7 @@ Check these repository-specific risks:
 2. In-game writes use `live_*` tables; durable result writes occur only during the established end-game transaction.
 3. Live state is not stored in a module-level map/object; reconstructible timer handles are the exception.
 4. WebSocket messages are shared Zod schemas, inbound data is parsed, topics preserve privacy, and fan-out is not quadratic.
-5. No banned replacement for a Bun-native facility was introduced.
+5. Existing Rust facilities and bounded worker limits remain in use.
 6. Browser runtime code does not import Zod or runtime values from `@shared/protocol`.
 7. Teacher routes enforce authentication and ownership; secrets and rejoin credentials do not leak through public responses.
 8. Video remains YouTube-only, and image handling retains validation, size controls, and safe storage behavior.

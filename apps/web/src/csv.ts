@@ -26,7 +26,7 @@ export const CSV_HEADERS = [
 
 export const CSV_TEMPLATE = `prompt,type,answer1,answer2,answer3,answer4,correct,seconds,points,media
 "What is the capital of Australia?",abcd,Sydney,Canberra,Melbourne,Perth,2,20,1000,https://picsum.photos/seed/canberra/800/450
-"Bun is the runtime used here.",truefalse,,,,,True,15,1000,https://www.youtube.com/watch?v=aircAruvnKk
+"Yahoot runs on Rust.",truefalse,,,,,True,15,1000,https://www.youtube.com/watch?v=aircAruvnKk
 "Which planet is known as the ""Red Planet""?",abcd,Venus,Jupiter,Mars,Mercury,3,15,1000,
 `;
 

@@ -1,112 +1,53 @@
-# Deploying Yahoot
+# Deploy Yahoot
 
-The container ships **the backend plus the pre-built frontend**, and keeps all
-state in one SQLite file. There is no database service to run.
+The Linux release contains one Rust executable and the committed React bundle.
+The running service requires a writable SQLite directory and upload directory.
 
-## Why the frontend is built locally
+## Build
 
-`apps/web/dist` is committed to the repo. The image copies it and the Bun server
-serves it from the same origin as `/api` and `/ws`. So:
+Run these commands from the repository root. Use the platform of the target
+host. The examples use Linux amd64.
 
-- the image needs no React/Node toolchain — it stays ~116 MB and builds in seconds
-- a backend-only change redeploys without rebuilding the UI
-- whatever bundle you built last is exactly what gets served
-
-The cost is one rule: **rebuild and commit the bundle whenever the UI changes.**
-
-```bash
-bun run build:web      # writes apps/web/dist
-bun run check:web      # fails if dist is older than src — run before committing
-git add apps/web/dist && git commit
+```sh
+pnpm install --frozen-lockfile
+pnpm build:web
+pnpm check:web
+docker build --platform linux/amd64 -t yahoot:release .
+docker build --platform linux/amd64 --target binary \
+  --output type=local,dest=target/yahoot-linux-amd64 .
 ```
 
-## Environment variables
+The binary package contains `yahoot-server` and `web/`. The executable
+requires Debian Bookworm glibc or a compatible Linux distribution. For the
+staging unit and direct deployment steps, see [deploy/README.md](deploy/README.md).
 
-| Variable | Required | Notes |
-|---|---|---|
-| `JWT_SECRET` | yes | generate: `openssl rand -hex 32` — never reuse the dev value |
-| `DATABASE_PATH` | no | defaults to `/data/yahoot.db` in the image — keep it on a volume |
-| `PORT` | no | injected by most hosts; defaults to `3020` |
-| `WEB_ORIGIN` | no | your `https://` domain. Only used for CORS; the app is same-origin |
-| `AUTO_MIGRATE` | no | `1` (default) applies pending migrations on boot; `0` to skip |
-| `NODE_ENV` | preset | `production` in the image — tightens CORS |
+## Configure the service
 
-## Easypanel
+| Variable | Purpose |
+| --- | --- |
+| `JWT_SECRET` | Required. Use a unique secret and keep it when switching release binaries. |
+| `DATABASE_PATH` | SQLite file. The image defaults to `/data/yahoot.db`. |
+| `UPLOAD_DIR` | Uploaded images. The image defaults to `/app/apps/server/uploads`. |
+| `WEB_DIST` | Compiled web bundle. The image defaults to `/app/web`. |
+| `BIND_HOST` | Bind address. Use `127.0.0.1` behind a local reverse proxy. |
+| `PORT` | HTTP and WebSocket port. `SERVER_PORT` is the fallback. Default 3020. |
+| `WEB_ORIGIN` | Public origin for CORS. |
+| `ALLOW_REGISTRATION` | Set to `0` to close sign-up. |
+| `OPS_PASSWORD_HASH` | Optional Argon2 or bcrypt hash for operations login. |
 
-1. **Create the app.** Source = this Git repo, build method = **Dockerfile**
-   (the `Dockerfile` is at the repo root; no build args needed). No database
-   service is needed.
+The service applies embedded SQLite migrations on startup. Keep the database
+and uploads on persistent volumes writable by the container's UID and GID
+10001. Preserve their paths and permissions during a migration. Run one writer
+per database.
 
-2. **Environment.** Set `JWT_SECRET`. Everything else has a working default.
-
-3. **Port.** `3020`. Easypanel's proxy terminates TLS and forwards WebSocket
-   upgrades, so `wss://your-domain/ws` reaches the server with no extra config.
-
-4. **Volumes — do not skip these.** Mount one at each path:
-
-   | Path | Holds |
-   |---|---|
-   | `/data` | the SQLite database — accounts, quizzes, results |
-   | `/app/apps/server/uploads` | teacher-uploaded question images |
-
-   Without them a deploy wipes every quiz and picture.
-
-5. **Domain.** Attach your domain and enable HTTPS. The client derives its API
-   and WebSocket URLs from the page origin, so nothing needs configuring.
-
-6. **Health check.** `GET /api/health` actually queries the SQLite file and
-   returns `503` if it cannot be read, not just when the process is dead. The
-   image already declares a Docker `HEALTHCHECK` against it.
-
-## Social preview
-
-`og:image` ships as a root-relative path, so each deployment serves its own copy
-and nothing points at somebody else's server. Most scrapers resolve that fine.
-If a stubborn one does not, rebuild with your origin:
-
-```bash
-PUBLIC_URL=https://quiz.school.sch.id bun run build:web
-```
-
-## Deploying an update
-
-```bash
-# UI changed?
-bun run build:web && bun run check:web && git add apps/web/dist
-
-git commit -am "…" && git push        # Easypanel auto-deploys
-```
-
-Migrations run automatically on boot and are idempotent.
-
-## Run it locally the way production runs
-
-```bash
-docker build -t yahoot .
+```sh
 docker run --rm -p 3050:3020 \
   -v yahoot-data:/data \
   -v yahoot-uploads:/app/apps/server/uploads \
-  -e JWT_SECRET="$(openssl rand -hex 32)" \
-  yahoot
+  -e JWT_SECRET="$(openssl rand -hex 32)" yahoot:release
+curl -fsS http://localhost:3050/api/health
 ```
 
-Then load-test it exactly as deployed:
-
-```bash
-TARGET=http://localhost:3050 CLIENTS=80 bun run loadtest
-```
-
-## Sizing
-
-Measured at 80 concurrent players: **~130 MB RAM, ~1 % CPU**, answer round-trip
-p95 **3 ms**, zero dropped messages; still clean at 150. With no database
-service beside it, **1 GB / 1 vCPU is enough**; 2 GB gives comfortable headroom.
-
-Backups are `cp /data/yahoot.db` (or `sqlite3 yahoot.db ".backup out.db"` for a
-consistent copy while running).
-
-## One constraint
-
-Run **a single replica**. Bun's WebSocket pub/sub is per-process, so two
-instances would split the room — students on instance A would never receive
-broadcasts from instance B. At this scale one process is far from loaded.
+See the [release procedure](docs/rust-migration/PRD.md#release-and-rollback)
+before replacing an active deployment. Keep its previous release artifact and
+matching backup for the rollback window.

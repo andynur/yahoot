@@ -1,9 +1,9 @@
 # /etc/systemd/system/yahoot.service
 #
-# Runs the Bun server directly — no container. One process, restarted on crash
+# Runs the Rust server directly — no container. One process, restarted on crash
 # or reboot. Logs go to journald: `journalctl -u yahoot -f`.
 #
-# Installed by deploy/setup.sh; edit there, not here.
+# Installed by deploy/setup.sh.
 
 [Unit]
 Description=Yahoot live quiz server
@@ -11,12 +11,11 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-Type=simple
+Type=exec
 User=yahoot
 WorkingDirectory=/srv/yahoot
 EnvironmentFile=/srv/yahoot/.env
-# ProtectHome hides /home from the service, so Bun lives in /usr/local.
-ExecStart=/usr/local/bin/bun apps/server/index.ts
+ExecStart=/srv/yahoot/bin/yahoot-server
 Restart=always
 RestartSec=2
 

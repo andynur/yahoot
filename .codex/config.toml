@@ -3,6 +3,6 @@
 project_doc_max_bytes = 16384
 
 # Retain Codex's automatic filtering of inherited KEY/SECRET/TOKEN variables.
-# Bun can still load the repository's ignored .env file when commands need it.
+# The development scripts can still load the repository's ignored .env file when commands need it.
 [shell_environment_policy]
 ignore_default_excludes = false

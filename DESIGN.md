@@ -6,7 +6,7 @@ Yahoot is a cheerful, energetic live quiz experience designed to remain readable
 
 ## Foundations
 
-Use the bundled `Montserrat` font (weights 400–900) from `apps/web/src/fonts/`. Titles, PINs, scores, and primary actions use weight `800` or `900`; supporting text should use at least `600`. Use `clamp()` for important text so it remains legible on phones and projectors.
+Use the bundled `Montserrat` font (weights 400–900) from `apps/web/src/static/fonts/`. Titles, PINs, scores, and primary actions use weight `800` or `900`; supporting text should use at least `600`. Use `clamp()` for important text so it remains legible on phones and projectors.
 
 The default background is a full-screen purple radial gradient. Supported presets are `purple`, `midnight`, `sunset`, `forest`, `ocean`, and `candy`; their sources of truth are `apps/web/src/themePresets.ts` and `styles.css`. Always add a dark scrim over custom background images so white text remains readable.
 
@@ -40,9 +40,9 @@ At widths `<=560px`, text answers become a single column while the shape control
 Before submitting a UI change, check phone and projector layouts, empty/loading/error states, pressed and disabled buttons, text contrast across presets, and reduced-motion mode. After changing `apps/web/src/`, run:
 
 ```bash
-bun run build:web
-bun run check:web
-bun test && bun run typecheck
+pnpm build:web
+pnpm check:web
+pnpm test && pnpm typecheck
 ```
 
 Commit `apps/web/dist/` as well because deployment serves this bundle.

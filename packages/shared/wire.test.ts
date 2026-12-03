@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { isYouTubeUrl, normalizePin, youTubeEmbedUrl, youTubeId } from "./wire";
 
 describe("youTubeId", () => {
@@ -42,9 +42,11 @@ describe("youTubeId", () => {
   });
 
   test("embeds through the no-cookie host", () => {
-    expect(youTubeEmbedUrl("dQw4w9WgXcQ")).toStartWith(
-      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
-    );
+    expect(
+      youTubeEmbedUrl("dQw4w9WgXcQ").startsWith(
+        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+      ),
+    ).toBe(true);
   });
 });
 

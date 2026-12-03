@@ -5,9 +5,8 @@
 #
 # The repo deploys the *committed* web bundle (apps/web/dist), so the one thing
 # a deploy can get wrong is shipping a stale UI. This script rebuilds it, proves
-# it is fresh, runs the checks, then commits and pushes. Easypanel's GitHub
-# auto-deploy takes it from there — build the Dockerfile, run migrations on boot,
-# swap the container.
+# it is fresh, runs the checks, then commits and pushes. Run the production
+# deploy workflow separately after approval.
 set -e
 
 cd "$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
@@ -15,16 +14,16 @@ cd "$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
 msg="${1:-"release: $(date '+%Y-%m-%d %H:%M')"}"
 
 echo "→ build web bundle"
-bun run build:web
+pnpm build:web
 
 echo "→ check bundle is not stale"
-bun run check:web
+pnpm check:web
 
 echo "→ typecheck"
-bunx tsc --noEmit
+pnpm typecheck
 
 echo "→ tests"
-bun test
+pnpm test
 
 if git diff --quiet && git diff --cached --quiet; then
   echo "✓ working tree clean — nothing to push"

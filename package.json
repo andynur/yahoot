@@ -3,25 +3,30 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
   "scripts": {
-    "dev": "bun --filter '*' dev",
-    "build:web": "bun --filter web build",
-    "check:web": "bun scripts/check-web-build.ts",
-    "test": "bun test",
-    "typecheck": "bunx tsc --noEmit",
-    "format": "bunx prettier --write .",
-    "db:migrate": "bun apps/server/db/migrate.ts",
-    "db:seed": "bun apps/server/db/seed.ts",
-    "loadtest": "bun scripts/loadtest.ts",
-    "audit": "bun audit",
-    "licenses": "bun pm licenses"
+    "dev": "tsx scripts/dev.ts",
+    "build:web": "pnpm --filter web build",
+    "check:web": "tsx scripts/check-web-build.ts",
+    "test": "vitest run && cargo test --locked",
+    "test:smoke": "tsx scripts/run-rust-smoke.ts",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write . && cargo fmt",
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:seed": "tsx scripts/db-seed.ts",
+    "loadtest": "tsx scripts/loadtest.ts",
+    "audit": "pnpm audit",
+    "licenses": "pnpm licenses list"
   },
   "devDependencies": {
-    "typescript": "^5.7.0",
-    "@types/bun": "latest"
+    "@node-rs/argon2": "^2.2.2",
+    "@types/node": "^24.19.4",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.21.0",
+  "engines": {
+    "node": ">=24.14"
   }
 }

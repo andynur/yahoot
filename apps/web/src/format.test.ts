@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { formatDate, formatDayMonth, formatPin, formatWhen } from "./format";
 
 // Local time, so the assertions below read the same clock the component does.

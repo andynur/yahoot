@@ -14,14 +14,30 @@
       content="Host a live quiz on the projector and let the class play along on their phones. Join with a PIN — no account, no install."
     />
 
-    <!-- The icon <link> tags are injected after bundling, by build.ts.
-         Bun's HTML bundler tries to resolve an absolute href as a module and
-         fails; the same is true of the font, see injectHead() there. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/montserrat-var.woff2"
+      crossorigin
+    />
+    <style>
+      @font-face {
+        font-family: "Montserrat";
+        font-style: normal;
+        font-weight: 400 900;
+        font-display: swap;
+        src: url("/fonts/montserrat-var.woff2") format("woff2");
+      }
+    </style>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Social preview. These paths are root-relative on purpose: every school
          runs this on its own domain, so a hard-coded absolute URL would point
          every deployment at somebody else's server. Set PUBLIC_URL at build
-         time to rewrite them as absolute (see apps/web/build.ts). -->
+         time to rewrite them as absolute (see apps/web/vite.config.ts). -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Yahoot" />
     <meta property="og:title" content="Yahoot — live classroom quiz" />

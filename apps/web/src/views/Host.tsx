@@ -26,7 +26,7 @@ import { Dashboard } from "./Dashboard";
 const COLORS = ["red", "blue", "gold", "green", "star", "plum"];
 
 /**
- * Baked to `true` by `bun run build:web`; undefined under `bun dev`.
+ * Baked to `true` by `pnpm build:web`; undefined under `pnpm dev`.
  *
  * Read here rather than through config's SAME_ORIGIN because a cross-module
  * binding survives minification: the branch stayed in the bundle and shipped
@@ -134,7 +134,7 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
   const t = useT();
   const { registrationEnabled } = useServerConfig();
   const [mode, setMode] = useState<"login" | "register">("login");
-  // The seeded demo login saves typing under `bun dev`. A production build must
+  // The seeded demo login saves typing under `pnpm dev`. A production build must
   // never prefill — nor even contain — a published credential pair on a real
   // sign-in form, so the test is written inline: substituted here it folds to a
   // constant and the literals are dropped. Behind a module-level `const` it did
@@ -203,7 +203,7 @@ function AuthForm({ onAuthed }: { onAuthed: (token: string) => void }) {
       </form>
       {typeof YAHOOT_SAME_ORIGIN === "undefined" && (
         <p className="on-purple">
-          Demo login works after <code>bun run db:seed</code>
+          Demo login works after <code>pnpm db:seed</code>
         </p>
       )}
 

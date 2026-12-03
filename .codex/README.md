@@ -13,7 +13,7 @@ The harness keeps always-loaded context small:
 
 ## Available Skills
 
-- `yahoot-engineering`: Bun server, SQLite, WebSocket protocol, state machine, timing, and scoring.
+- `yahoot-engineering`: Rust server, SQLite, WebSocket protocol, state machine, timing, and scoring.
 - `yahoot-ui`: React UI changes that must preserve the Yahoot design system and committed production bundle.
 - `yahoot-review`: read-only, repository-specific correctness and security review.
 
@@ -21,6 +21,6 @@ Shared repository skills intentionally live in `.agents/skills/`, the Codex disc
 
 ## Maintenance Rules
 
-Keep `AGENTS.md` concise; move repeated task-specific procedures into a skill. Add a rule only after a real recurring mistake or non-obvious invariant. Avoid copying general Bun, React, or Codex documentation into the repository.
+Keep `AGENTS.md` concise; move repeated task-specific procedures into a skill. Add a rule only after a real recurring mistake or non-obvious invariant. Avoid copying general Rust, React, or Codex documentation into the repository.
 
 This setup intentionally does not pin a model, reasoning level, approval policy, or sandbox. Those depend on the operator and environment. It also does not add automatic edit hooks: formatting the whole repository after every edit creates noise in a dirty worktree. Agents should run the narrow checks required by `AGENTS.md` once the relevant change is ready.

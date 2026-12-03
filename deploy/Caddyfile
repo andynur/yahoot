@@ -2,7 +2,7 @@
 # your DOMAIN baked in. Keep this in sync if you change the proxy config.
 #
 # Caddy terminates HTTPS and proxies every request — including the /ws WebSocket
-# upgrade — to Bun on :3020. `/ops` uses the app's signed HttpOnly session.
+# upgrade — to Rust on :3020. `/ops` uses the app's signed HttpOnly session.
 # Beszel owns its own user sign-in and needs APP_URL configured for its subpath.
 
 quiz.example.com {

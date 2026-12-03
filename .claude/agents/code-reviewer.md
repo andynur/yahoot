@@ -30,7 +30,7 @@ Check each of these and report **PASS** or **FAIL** with `file:line`:
 5. **No banned Node library.** express, hono, socket.io, ws, pg, postgres.js,
    prisma, drizzle, ioredis, node-redis, vite, bcrypt, dotenv — any import or
    new dependency is a FAIL. Also: `sharp` or any other image library, now that
-   `Bun.Image` handles uploads (`apps/server/http/images.ts`).
+   The bounded Rust image decoder handles uploads (`apps/server-rust/src/media/images.rs`).
 6. **Zod never reaches the browser.** In `apps/web`, runtime values come from
    `@shared/wire` and types from `import type … from "@shared/protocol"`. A value
    import of `@shared/protocol` (or of `zod`) in client code is a FAIL — it drags
